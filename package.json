@@ -4,9 +4,9 @@
   "description": "A WhatsApp Bot Created By DARK-KNIGHT",
   "main": "index.js",
   "scripts": {
-    "start": "pm2 start index.js --deep-monitoring --attach --name DARK-KNIGHT-XMD",
+    "start": "pm2 start index.js --deep-monitoring --attach --name DARK-KNIGHT-XMD --node-args=\"--max-http-header-size=65536\"",
     "stop": "pm2 stop DARK-KNIGHT-XMD",
-    "restart": "pm2 restart DARK-KNIGHT-XMD"
+    "restart": "pm2 restart DARK-KNIGHT-XMD --update-env"
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
