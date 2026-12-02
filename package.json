@@ -6,7 +6,7 @@
   "scripts": {
     "start": "pm2 start index.js --deep-monitoring --attach --name DARK-KNIGHT-XMD --node-args=\"--max-http-header-size=65536\"",
     "stop": "pm2 stop DARK-KNIGHT-XMD",
-    "restart": "pm2 restart DARK-KNIGHT-XMD --update-env"
+    "restart": "pm2 restart DARK-KNIGHT-XMD"
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
