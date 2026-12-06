@@ -5,7 +5,7 @@ function convertToBool(text, fault = 'true') {
     return text === fault ? true : false;
 }
 module.exports = {
-SESSION_ID: process.env.SESSION_ID || "dark~m6pWVaxY#v9I-8P56SOQLOJ61RFcJNerZr2mw7vT3kpiAzPBKjOk",
+SESSION_ID: process.env.SESSION_ID || "dark~zv5CSJSA#PXaF6s1zjalvKcvemqPGGIBdg06U9SYcbpbEAStnbAY",
 // add your Session Id 
 AUTO_STATUS_SEEN: process.env.AUTO_STATUS_SEEN || "true",
 // make true or false status auto seen
