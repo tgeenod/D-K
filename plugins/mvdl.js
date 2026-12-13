@@ -5,6 +5,220 @@ const NodeCache = require("node-cache");
 const movieCache = new NodeCache({ stdTTL: 100, checkperiod: 120 });
 
 cmd({
+  pattern: "sinhalacartoons",
+  alias: ["cartoon"],
+  react: "🎬",
+  filename: __filename
+}, async (conn, mek, m, { from, q }) => {
+
+  if (!q) {
+    return await conn.sendMessage(from, {
+      text: "Use: .sinhalacartoons <cartoon name>"
+    }, { quoted: mek });
+  }
+
+  try {
+    const cacheKey = `sinhalacartoons_${q.toLowerCase()}`;
+    let data = movieCache.get(cacheKey);
+
+    if (!data) {
+      const url = `https://m-api-five.vercel.app/movie/sinhalacartoons/search?text=${encodeURIComponent(q)}`;
+      const res = await axios.get(url);
+      data = res.data;
+
+      if (!data.status || !data.result?.length) {
+        throw new Error("No results found for your query.");
+      }
+
+      movieCache.set(cacheKey, data);
+    }
+
+    const movieList = data.result.map((m, i) => ({
+      number: i + 1,
+      title: m.title,
+      link: m.link,
+      image: m.image,
+      quality: m.quality,
+      rating: m.rating,
+      category: m.category
+    }));
+
+    let textList = "🔢 𝑅𝑒𝑝𝑙𝑦 𝐵𝑒𝑙𝑜ｗ 𝑁𝑢𝑚𝑏𝑒𝑟\n━━━━━━━━━━━━━━━━━\n\n";
+    movieList.forEach((m) => {
+      textList += `🔸 *${m.number}. ${m.title}*\n`;
+    });
+    textList += "\n💬 *Reply with number to view details.*";
+
+    const sentMsg = await conn.sendMessage(from, {
+      text: `*🔍 𝑺𝑰𝑵𝑯𝑨𝑳𝑨 𝑪𝑨𝑹𝑻𝑶𝑶𝑵𝑺 𝑺𝑬𝑨𝑹𝑪𝑯 🎥*\n\n${textList}\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+    }, { quoted: mek });
+
+    const movieMap = new Map();
+
+    const listener = async (update) => {
+      const msg = update.messages?.[0];
+      if (!msg?.message) return;
+
+      const ext = msg.message.extendedTextMessage;
+      const replyText = (ext?.text || msg.message.conversation || "").trim();
+      const repliedId = ext?.contextInfo?.stanzaId;
+
+      if (!replyText || !repliedId) return;
+
+      if (replyText.toLowerCase() === "done") {
+        conn.ev.off("messages.upsert", listener);
+        return conn.sendMessage(from, { text: "✅ *Cancelled.*" }, { quoted: msg });
+      }
+
+      try {
+        if (repliedId === sentMsg.key.id) {
+          const num = parseInt(replyText);
+          const selected = movieList.find(m => m.number === num);
+          if (!selected) {
+            return conn.sendMessage(from, { text: "*Invalid Number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+
+          const movieUrl = `https://m-api-five.vercel.app/movie/sinhalacartoons/details?url=${encodeURIComponent(selected.link)}`;
+          const movieRes = await axios.get(movieUrl);
+          const movie = movieRes.data.result;
+
+          const directDllinks = movie?.dllinks?.filter(d => d.dllink && !d.dllink.includes("t.me")) || [];
+          if (!directDllinks.length && movie?.streamUrl && !movie.streamUrl.includes("t.me")) {
+            directDllinks.push({
+              option: "Direct Download Link",
+              quality: selected.quality || "HD",
+              dllink: movie.streamUrl
+            });
+          }
+
+          const episodes = (movie?.episodes || []).map((ep, idx) => {
+            const epLinks = ep.dllinks?.filter(d => d.dllink && !d.dllink.includes("t.me")) || [];
+            if (!epLinks.length && ep.streamUrl && !ep.streamUrl.includes("t.me")) {
+              epLinks.push({
+                option: "Direct Download Link",
+                quality: ep.title || `Episode ${ep.episode || idx + 1}`,
+                dllink: ep.streamUrl
+              });
+            }
+            return {
+              number: idx + 1,
+              episode: ep.episode || String(idx + 1).padStart(2, "0"),
+              title: ep.title || `Episode ${idx + 1}`,
+              downloads: epLinks
+            };
+          }).filter(ep => ep.downloads.length > 0);
+
+          if (!directDllinks.length && !episodes.length) {
+            return conn.sendMessage(from, { text: "*No download links available.*" }, { quoted: msg });
+          }
+
+          let info =
+            `🎬 *${movie?.title}*\n\n` +
+            `📂 *Category:* ${movie?.category || "N/A"}\n` +
+            `⭐ *Rating:* ${selected.rating || "N/A"}\n` +
+            `🎞️ *Quality:* ${selected.quality || "N/A"}\n\n`;
+
+          let mode = "movie";
+          let items = [];
+
+          if (episodes.length) {
+            mode = "series";
+            items = episodes;
+            info += `📺 *Episodes:* 📥\n\n`;
+            episodes.forEach((ep) => {
+              info += `♦️ ${ep.number}. *${ep.title}*\n`;
+            });
+            info += "\n🔢 *Reply with episode number to download.*";
+          } else {
+            mode = "movie";
+            items = directDllinks;
+            info += `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
+            directDllinks.forEach((d, i) => {
+              info += `♦️ ${i + 1}. *${selected.quality}* (${d.option || "Direct Download Link"})\n`;
+            });
+            info += "\n🔢 *Reply with number to download.*";
+          }
+
+          const movieImage = movie?.image || selected.image;
+          let imgBuffer = null;
+
+          if (movieImage) {
+            try {
+              const imgRes = await axios.get(movieImage, {
+                responseType: "arraybuffer",
+                timeout: 10000,
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                  "Referer": "https://sinhalacartoons.com/"
+                }
+              });
+              const contentType = imgRes.headers["content-type"] || "";
+              if (!contentType.includes("webp") && !movieImage.endsWith(".webp")) {
+                imgBuffer = Buffer.from(imgRes.data);
+              }
+            } catch {
+              imgBuffer = null;
+            }
+          }
+
+          const downloadMsg = imgBuffer
+            ? await conn.sendMessage(from, { image: imgBuffer, caption: info }, { quoted: msg })
+            : await conn.sendMessage(from, { text: info }, { quoted: msg });
+
+          movieMap.set(downloadMsg.key.id, { selected, movie, mode, items });
+        }
+
+        else if (movieMap.has(repliedId)) {
+          const { selected, movie, mode, items } = movieMap.get(repliedId);
+          const num = parseInt(replyText);
+
+          if (mode === "series") {
+            const chosenEp = items[num - 1];
+            if (!chosenEp) {
+              return conn.sendMessage(from, { text: "*Invalid episode number.*" }, { quoted: msg });
+            }
+
+            await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
+
+            const chosen = chosenEp.downloads[0];
+
+            await conn.sendMessage(from, {
+              document: { url: chosen.dllink },
+              mimetype: "video/mp4",
+              fileName: `${movie?.title || selected.title} - ${chosenEp.title}.mp4`,
+              caption: `🎬 *${movie?.title || selected.title}*\n📺 *${chosenEp.title}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+            }, { quoted: msg });
+          } else {
+            const chosen = items[num - 1];
+            if (!chosen) {
+              return conn.sendMessage(from, { text: "*Invalid number.*" }, { quoted: msg });
+            }
+
+            await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
+
+            await conn.sendMessage(from, {
+              document: { url: chosen.dllink },
+              mimetype: "video/mp4",
+              fileName: `${movie?.title || selected.title} - ${selected.quality}.mp4`,
+              caption: `🎬 *${movie?.title || selected.title}*\n🎥 *${selected.quality}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+            }, { quoted: msg });
+          }
+        }
+      } catch (err) {
+        await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: msg });
+      }
+    };
+
+    conn.ev.on("messages.upsert", listener);
+
+  } catch (err) {
+    await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: mek });
+  }
+});
+
+cmd({
   pattern: "moviepro",
   alias: ["mpro"],
   react: "🎬",
