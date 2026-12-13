@@ -121,7 +121,7 @@ cmd({
           });
           info += "\n🔢 *Reply with number to download.*";
 
-          const movieImage = movie.poster || movie.banner || selected.image;
+          const movieImage = selected.image;
 
           const downloadMsg = await conn.sendMessage(from, {
             image: { url: movieImage },
