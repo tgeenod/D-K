@@ -70,75 +70,94 @@ cmd({
         return conn.sendMessage(from, { text: "✅ *Cancelled.*" }, { quoted: msg });
       }
 
-      if (repliedId === sentMsg.key.id) {
-        const num = parseInt(replyText);
-        const selected = movieList.find(m => m.number === num);
-        if (!selected) {
-          return conn.sendMessage(from, { text: "*Invalid Movie Number.*" }, { quoted: msg });
+      try {
+        if (repliedId === sentMsg.key.id) {
+          const num = parseInt(replyText);
+          const selected = movieList.find(m => m.number === num);
+          if (!selected) {
+            return conn.sendMessage(from, { text: "*Invalid Movie Number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+
+          const movieUrl = `https://m-api-five.vercel.app/movie/cinemx/details?url=${encodeURIComponent(selected.link)}`;
+          const movieRes = await axios.get(movieUrl);
+          const movie = movieRes.data.result;
+
+          const dllinks = movie?.dllinks || [];
+
+          if (!dllinks.length) {
+            return conn.sendMessage(from, { text: "*No download links available.*" }, { quoted: msg });
+          }
+
+          let info =
+            `🎬 *${movie.title || selected.title}*\n\n` +
+            `📅 *Date:* ${movie.date || selected.year || "N/A"}\n` +
+            `⭐ *Rating:* ${movie.rating ?? selected.imdb ?? "N/A"}\n` +
+            `⏱️ *Duration:* ${movie.duration || "N/A"}\n` +
+            `🎭 *Genres:* ${(movie.genres || selected.genres)?.join(", ") || "N/A"}\n` +
+            `🎞️ *Directors:* ${movie.directors?.join(", ") || "N/A"}\n\n` +
+            `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
+
+          dllinks.forEach((d, i) => {
+            const optLabel = d.language || d.server || "Direct";
+            info += `♦️ ${i + 1}. *${d.quality}* — ${d.size} (${optLabel})\n`;
+          });
+          info += "\n🔢 *Reply with number to download.*";
+
+          const movieImage = movie.poster || movie.banner || selected.image;
+          let imgBuffer = null;
+
+          if (movieImage) {
+            try {
+              const imgRes = await axios.get(movieImage, {
+                responseType: "arraybuffer",
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                  "Referer": "https://cinemx.lk/"
+                }
+              });
+              imgBuffer = Buffer.from(imgRes.data);
+            } catch {
+              imgBuffer = null;
+            }
+          }
+
+          const downloadMsg = imgBuffer
+            ? await conn.sendMessage(from, { image: imgBuffer, caption: info }, { quoted: msg })
+            : await conn.sendMessage(from, { text: info }, { quoted: msg });
+
+          movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks });
         }
 
-        await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+        else if (movieMap.has(repliedId)) {
+          const { selected, movie, downloads } = movieMap.get(repliedId);
+          const num = parseInt(replyText);
+          const chosen = downloads[num - 1];
+          if (!chosen) {
+            return conn.sendMessage(from, { text: "*Invalid number.*" }, { quoted: msg });
+          }
 
-        const movieUrl = `https://m-api-five.vercel.app/movie/cinemx/details?url=${encodeURIComponent(selected.link)}`;
-        const movieRes = await axios.get(movieUrl);
-        const movie = movieRes.data.result;
+          await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
 
-        const dllinks = movie?.dllinks?.filter(d => d.dllink && !d.dllink.includes("t.me")) || [];
+          const size = (chosen.size || "").toLowerCase();
+          const sizeGB = size.includes("gb") ? parseFloat(size) : parseFloat(size) / 1024;
 
-        if (!dllinks.length) {
-          return conn.sendMessage(from, { text: "*No download links available.*" }, { quoted: msg });
+          if (sizeGB > 2) {
+            return conn.sendMessage(from, { text: `⚠️ *Large File (${chosen.size})*` }, { quoted: msg });
+          }
+
+          const titleText = movie?.title || selected.title;
+
+          await conn.sendMessage(from, {
+            document: { url: chosen.dllink },
+            mimetype: "video/mp4",
+            fileName: `${titleText} - ${chosen.quality}.mp4`,
+            caption: `🎬 *${titleText}*\n🎥 *${chosen.quality}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+          }, { quoted: msg });
         }
-
-        let info =
-          `🎬 *${movie.maintitle}*\n\n` +
-          `⭐ *Rating:* ${movie.rating}\n` +
-          `📅 *Date:* ${movie.date}\n` +
-          `⏱️ *Duration:* ${movie.duration}\n` +
-          `🎭 *Genres:* ${movie.genres?.join(", ")}\n` +
-          `👤 *Directors:* ${movie.directors?.join(", ")}\n\n` +
-          `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
-
-        dllinks.forEach((d, i) => {
-          const optLabel = d.language || d.server || "Direct";
-          info += `♦️ ${i + 1}. *${d.quality}* — ${d.size} (${optLabel})\n`;
-        });
-        info += "\n🔢 *Reply with number to download.*";
-
-        const movieImage = movie.poster || selected.image;
-
-        const downloadMsg = await conn.sendMessage(from, {
-          image: { url: movieImage },
-          caption: info
-        }, { quoted: msg });
-
-        movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks });
-      }
-
-      else if (movieMap.has(repliedId)) {
-        const { selected, movie, downloads } = movieMap.get(repliedId);
-        const num = parseInt(replyText);
-        const chosen = downloads[num - 1];
-        if (!chosen) {
-          return conn.sendMessage(from, { text: "*Invalid number.*" }, { quoted: msg });
-        }
-
-        await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
-
-        const size = (chosen.size || "").toLowerCase();
-        const sizeGB = size.includes("gb") ? parseFloat(size) : parseFloat(size) / 1024;
-
-        if (sizeGB > 2) {
-          return conn.sendMessage(from, { text: `⚠️ *Large File (${chosen.size})*` }, { quoted: msg });
-        }
-
-        const titleText = movie?.title || selected.title;
-
-        await conn.sendMessage(from, {
-          document: { url: chosen.dllink },
-          mimetype: "video/mp4",
-          fileName: `${titleText} - ${chosen.quality}.mp4`,
-          caption: `🎬 *${titleText}*\n🎥 *${chosen.quality}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
-        }, { quoted: msg });
+      } catch (err) {
+        await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: msg });
       }
     };
 
@@ -515,11 +534,26 @@ cmd({
         info += "\n🔢 *Reply with number to download.*";
 
         const movieImage = movie.image || selected.image;
+        let imgBuffer = null;
 
-        const downloadMsg = await conn.sendMessage(from, {
-          image: { url: movieImage },
-          caption: info
-        }, { quoted: msg });
+          if (movieImage) {
+            try {
+              const imgRes = await axios.get(movieImage, {
+                responseType: "arraybuffer",
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                  "Referer": "https://baiscopes.lk/"
+                }
+              });
+              imgBuffer = Buffer.from(imgRes.data);
+            } catch {
+              imgBuffer = null;
+            }
+          }
+
+          const downloadMsg = imgBuffer
+            ? await conn.sendMessage(from, { image: imgBuffer, caption: info }, { quoted: msg })
+            : await conn.sendMessage(from, { text: info }, { quoted: msg });
 
         movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks });
       }
@@ -953,16 +987,27 @@ cmd({
         });
         info += "\n🔢 *Reply with number to download.*";
 
-        const defaultImage = "https://files.catbox.moe/ajfxoo.jpg";
-        const movieImage = movie.poster || defaultImage;
+        const movieImage = movie.poster;
+        let imgBuffer = null;
 
-        const downloadMsg = await conn.sendMessage(from, {
-          image: { url: movieImage },
-          caption: info
-        }, { quoted: msg }).catch(() => conn.sendMessage(from, {
-          image: { url: defaultImage },
-          caption: info
-        }, { quoted: msg }));
+          if (movieImage) {
+            try {
+              const imgRes = await axios.get(movieImage, {
+                responseType: "arraybuffer",
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                  "Referer": "https://subzlk.com/"
+                }
+              });
+              imgBuffer = Buffer.from(imgRes.data);
+            } catch {
+              imgBuffer = null;
+            }
+          }
+
+          const downloadMsg = imgBuffer
+            ? await conn.sendMessage(from, { image: imgBuffer, caption: info }, { quoted: msg })
+            : await conn.sendMessage(from, { text: info }, { quoted: msg });
         
         movieMap.set(downloadMsg.key.id, { selected, downloads: downloads });
       }
