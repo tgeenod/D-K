@@ -4,7 +4,7 @@ const { cmd } = require("../command");
 const NodeCache = require("node-cache");
 const movieCache = new NodeCache({ stdTTL: 100, checkperiod: 120 });
 
-Cmd({
+cmd({
   pattern: "cinemx",
   alias: ["cmx"],
   react: "🎬",
