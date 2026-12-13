@@ -1562,12 +1562,27 @@ cmd({
           info += "\n🔢 *Reply with number to download.*";
 
           const movieImage = movie.image || selected.image;
+          let imgBuffer = null;
 
-          const downloadMsg = await conn.sendMessage(from, {
-            image: { url: movieImage },
-            caption: info
-          }, { quoted: msg });
+          if (movieImage) {
+            try {
+              const imgRes = await axios.get(movieImage, {
+                responseType: "arraybuffer",
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                  "Referer": "https://lankasubzlk.com/"
+                }
+              });
+              imgBuffer = Buffer.from(imgRes.data);
+            } catch {
+              imgBuffer = null;
+            }
+          }
 
+          const downloadMsg = imgBuffer
+            ? await conn.sendMessage(from, { image: imgBuffer, caption: info }, { quoted: msg })
+            : await conn.sendMessage(from, { text: info }, { quoted: msg });
+        
           movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks });
         }
 
