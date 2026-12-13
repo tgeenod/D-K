@@ -294,7 +294,7 @@ cmd({
 
     if (!data) {
       const url = `https://m-api-five.vercel.app/movie/baiscopes/search?text=${encodeURIComponent(q)}`;
-      const res = await axios.get(url);
+      const res = await axios.get(url, { timeout: 15000 });
       data = res.data;
 
       if (!data.status || !data.result?.length) {
@@ -303,7 +303,7 @@ cmd({
 
       movieCache.set(cacheKey, data);
     }
-    
+
     const movieList = data.result.map((m, i) => ({
       number: i + 1,
       title: m.title,
@@ -348,24 +348,24 @@ cmd({
         await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
 
         const movieUrl = `https://m-api-five.vercel.app/movie/baiscopes/details?url=${encodeURIComponent(selected.link)}`;
-        const movieRes = await axios.get(movieUrl);
-        const movie = movieRes.data.result;
-        
+        const movieRes = await axios.get(movieUrl, { timeout: 20000 });
+        const movie = movieRes.data?.result;
+
         const dllinks = movie?.dllinks?.filter(d => d.dllink && !d.dllink.includes("t.me")) || [];
 
         if (!dllinks.length) {
-          return conn.sendMessage(from, { text: "*No direct download links available.*" }, { quoted: mek });
+          return conn.sendMessage(from, { text: "*No direct download links available.*" }, { quoted: msg });
         }
 
         let info =
-          `🎬 *${movie.maintitle}*\n\n` +
-          `📂 *Type:* ${selected.type}\n` +
-          `📅 *Date:* ${movie.date || selected.year}\n` +
-          `⭐ *Rating:* ${selected.rating}\n\n` +
+          `🎬 *${movie.title || selected.title}*\n\n` +
+          `📂 *Type:* ${selected.type || "Movie"}\n` +
+          `📅 *Date:* ${movie.date || selected.year || "N/A"}\n` +
+          `⭐ *Rating:* ${selected.rating || "N/A"}\n\n` +
           `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
 
         dllinks.forEach((d, i) => {
-          info += `♦️ ${i + 1}. *FHD 1080p* — ${d.size} (Clicks: ${d.clicks || "0"})\n`;
+          info += `♦️ ${i + 1}. *${d.option || "Download"}* — ${d.size || "N/A"} (Clicks: ${d.clicks || "0"})\n`;
         });
         info += "\n🔢 *Reply with number to download.*";
 
@@ -375,12 +375,12 @@ cmd({
           image: { url: movieImage },
           caption: info
         }, { quoted: msg });
-        
-        movieMap.set(downloadMsg.key.id, { selected, downloads: dllinks });
+
+        movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks });
       }
 
       else if (movieMap.has(repliedId)) {
-        const { selected, downloads } = movieMap.get(repliedId);
+        const { selected, movie, downloads } = movieMap.get(repliedId);
         const num = parseInt(replyText);
         const chosen = downloads[num - 1];
         if (!chosen) {
