@@ -5,6 +5,197 @@ const NodeCache = require("node-cache");
 const movieCache = new NodeCache({ stdTTL: 100, checkperiod: 120 });
 
 cmd({
+  pattern: "cinemx",
+  alias: ["cmx"],
+  react: "🎬",
+  filename: __filename
+}, async (conn, mek, m, { from, q }) => {
+
+  if (!q) {
+    return await conn.sendMessage(from, {
+      text: "Use: .cinemx <movie name>"
+    }, { quoted: mek });
+  }
+
+  try {
+    const cacheKey = `cinemx_${q.toLowerCase()}`;
+    let data = movieCache.get(cacheKey);
+
+    if (!data) {
+      const url = `https://m-api-five.vercel.app/movie/cinemx/search?text=${encodeURIComponent(q)}`;
+      const res = await axios.get(url, { timeout: 15000 });
+      data = res.data;
+
+      const filteredResults = data.result?.filter(item => item.type?.toLowerCase() === "movie") || [];
+
+      if (!data.status || !filteredResults.length) {
+        throw new Error("No movies found for your query.");
+      }
+
+      data = { ...data, result: filteredResults };
+      movieCache.set(cacheKey, data);
+    }
+
+    const movieList = data.result.map((m, i) => ({
+      number: i + 1,
+      title: m.title,
+      sinhalatitle: m.sinhalatitle,
+      link: m.link,
+      image: m.image,
+      type: m.type,
+      rating: m.imdb,
+      year: m.year
+    }));
+
+    let textList = "🔢 𝑅𝑒𝑝𝑙𝑦 𝐵𝑒𝑙𝑜ｗ 𝑁𝑢𝑚𝑏𝑒𝑟\n━━━━━━━━━━━━━━━━━\n\n";
+    movieList.forEach((m) => {
+      textList += `🔸 *${m.number}. ${m.title}*\n`;
+    });
+    textList += "\n💬 *Reply with movie number to view details.*";
+
+    const sentMsg = await conn.sendMessage(from, {
+      text: `*🔍 𝐂𝐈𝐍𝐄𝐌𝐗 𝑪𝑰𝑵𝑬𝑴𝑨 𝑺𝑬𝑨𝑹𝑪𝑯 🎥*\n\n${textList}\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+    }, { quoted: mek });
+
+    const movieMap = new Map();
+
+    const listener = async (update) => {
+      try {
+        const msg = update.messages?.[0];
+        if (!msg?.message?.extendedTextMessage) return;
+
+        const replyText = msg.message.extendedTextMessage.text.trim();
+        const repliedId = msg.message.extendedTextMessage.contextInfo?.stanzaId;
+
+        if (replyText.toLowerCase() === "done") {
+          conn.ev.off("messages.upsert", listener);
+          return conn.sendMessage(from, { text: "✅ *Cancelled.*" }, { quoted: msg });
+        }
+
+        if (repliedId === sentMsg.key.id) {
+          const num = parseInt(replyText);
+          const selected = movieList.find(m => m.number === num);
+          if (!selected) {
+            return conn.sendMessage(from, { text: "*Invalid Movie Number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+
+          const movieUrl = `https://m-api-five.vercel.app/movie/cinemx/details?url=${encodeURIComponent(selected.link)}`;
+          const movieRes = await axios.get(movieUrl, { timeout: 20000 });
+          const movie = movieRes.data?.result;
+
+          if (!movie) {
+            return conn.sendMessage(from, { text: "*Failed to load movie details.*" }, { quoted: msg });
+          }
+
+          const dllinks = movie?.dllinks?.filter(d => d.dllink) || [];
+          const subtitles = movie?.subtitles?.filter(s => s.url) || [];
+
+          if (!dllinks.length && !subtitles.length) {
+            return conn.sendMessage(from, { text: "*No direct download links available.*" }, { quoted: msg });
+          }
+
+          let info =
+            `🎬 *${movie.maintitle || movie.title || selected.title}*\n\n` +
+            `📌 *Title:* ${movie.title || selected.title}\n` +
+            `📂 *Type:* ${selected.type || "Movie"}\n` +
+            `📅 *Release Date:* ${movie.date || selected.year || "N/A"}\n` +
+            `⭐ *Rating:* ${movie.rating || selected.rating || "N/A"}\n` +
+            `⏱️ *Duration:* ${movie.duration ? movie.duration.replace("PT", "").replace("M", " min") : "N/A"}\n` +
+            `🎭 *Genres:* ${movie.genres?.length ? movie.genres.join(", ") : "N/A"}\n` +
+            `🎬 *Director:* ${movie.directors?.length ? movie.directors.join(", ") : "N/A"}\n\n`;
+
+          if (subtitles.length) {
+            info += `💬 *Subtitles:*\n\n`;
+            subtitles.forEach((s, idx) => {
+              info += `🔹 1.${idx + 1} *${s.name || "Subtitle"}*\n`;
+            });
+            info += `\n`;
+          }
+
+          info += `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
+          dllinks.forEach((d, i) => {
+            const vipTag = d.vip ? " [VIP]" : "";
+            info += `♦️ ${i + 1}. *${d.quality || "Download"}*${vipTag} — ${d.size || "N/A"} (${d.language || "N/A"} | ${d.server || "WEB-DL"})\n`;
+          });
+          info += "\n🔢 *Reply with number to download.*";
+
+          const movieImage = movie.poster || movie.banner || selected.image;
+
+          const downloadMsg = await conn.sendMessage(from, {
+            image: { url: movieImage },
+            caption: info
+          }, { quoted: msg });
+
+          movieMap.set(downloadMsg.key.id, { selected, movie, downloads: dllinks, subtitles });
+        }
+
+        else if (movieMap.has(repliedId)) {
+          const { selected, movie, downloads, subtitles } = movieMap.get(repliedId);
+
+          if (replyText.startsWith("1.")) {
+            const subIndex = parseInt(replyText.split(".")[1]) - 1;
+            const chosenSub = subtitles[subIndex];
+            if (!chosenSub) {
+              return conn.sendMessage(from, { text: "*Invalid subtitle number.*" }, { quoted: msg });
+            }
+
+            await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
+
+            const subRes = await axios.get(chosenSub.url, { responseType: "arraybuffer", timeout: 20000 });
+            const disp = subRes.headers?.["content-disposition"] || "";
+            const matchName = disp.match(/filename="?([^";]+)"?/i);
+            const subFileName = matchName
+              ? matchName[1]
+              : `${selected.title} - ${chosenSub.name || "Subtitle"}.srt`;
+
+            await conn.sendMessage(from, {
+              document: Buffer.from(subRes.data),
+              mimetype: "application/octet-stream",
+              fileName: subFileName,
+              caption: `💬 *${chosenSub.name || "Subtitle"}*\n🎬 *${selected.title}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+            }, { quoted: msg });
+            return;
+          }
+
+          const num = parseInt(replyText);
+          const chosen = downloads[num - 1];
+          if (!chosen) {
+            return conn.sendMessage(from, { text: "*Invalid number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
+
+          const size = (chosen.size || "").toLowerCase();
+          const sizeGB = size.includes("gb") ? parseFloat(size) : parseFloat(size) / 1024;
+
+          if (!isNaN(sizeGB) && sizeGB > 2) {
+            return conn.sendMessage(from, { text: `⚠️ *Large File (${chosen.size})*` }, { quoted: msg });
+          }
+
+          const label = chosen.quality || "Download";
+
+          await conn.sendMessage(from, {
+            document: { url: chosen.dllink },
+            mimetype: "video/mp4",
+            fileName: chosen.fileName || `${selected.title} - ${label}.mp4`,
+            caption: `🎬 *${selected.title}*\n🎥 *${label}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+          }, { quoted: msg });
+        }
+      } catch (err) {
+        await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: msg });
+      }
+    };
+
+    conn.ev.on("messages.upsert", listener);
+
+  } catch (err) {
+    await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: mek });
+  }
+});
+
+cmd({
   pattern: "pupilvideo",
   alias: ["pupil"],
   react: "🎬",
