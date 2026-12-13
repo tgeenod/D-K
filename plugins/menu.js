@@ -161,16 +161,23 @@ cmd({
   
 🔢 𝑹𝒆𝒑𝒍𝒚 𝑩𝒆𝒍𝒐𝒘 𝑵𝒖𝒎𝒃𝒆𝒓
 
-1️⃣ 𝑪𝑰𝑵𝑬𝑺𝑼𝑩𝒁 𝑆𝐸𝐴𝐑𝐶𝐻
-2️⃣ 𝑺𝑰𝑵𝑯𝑨𝑳𝑨𝑺𝑼𝑩 𝑆𝐸𝐴𝐑𝐶𝐻    
-3️⃣ 𝑩𝑨𝑰𝑺𝑬𝑪𝑶𝑷𝑬𝑺 𝑆𝐸𝐴𝐑𝐶𝐻 
-4️⃣ 𝑪𝑯𝑰𝑻𝑯𝑹𝑨𝑷𝑨𝑻𝑨 𝑺𝑬𝑨𝑹𝑪𝑯         
-5️⃣ 𝐏𝐈𝐑𝐀𝐓𝐄𝐋𝐊 𝑺𝑬𝑨𝑹𝑪𝑯
-6️⃣ 𝑺𝑼𝑩𝒁𝑳𝑲 𝑆𝐸𝐴𝐑𝐶𝐻
-7️⃣ 𝐌𝐎𝐕𝐈𝐄𝐏𝐑𝐎 𝑆𝐸𝐴𝐑𝐶𝐻
-8️⃣ 𝐏𝐔𝐏𝐈𝐋𝐕𝐈𝐃𝐄𝐎 𝑆𝐸𝐴𝐑𝐶𝐻
+ 1️⃣ 𝑪𝑰𝑵𝑬𝑺𝑼𝑩𝒁 𝑆𝐸𝐴𝐑𝐶𝐻
+ 2️⃣ 𝑪𝑰𝑵𝑬𝑴𝑿 𝑺𝑬𝑨𝑹𝑪𝑯
+ 3️⃣ 𝑺𝑰𝑵𝑯𝑨𝑳𝑨𝑺𝑼𝑩 𝑆𝐸𝐴𝐑𝐶𝐻    
+ 4️⃣ 𝑪𝑯𝑰𝑻𝑯𝑹𝑨𝑷𝑨𝑻𝑨 𝑺𝑬𝑨𝑹𝑪𝑯
+ 5️⃣ 𝑩𝑨𝑰𝑺𝑬𝑪𝑶𝑷𝑬𝑺 𝑆𝐸𝐴𝐑𝐶𝐻 
+ 6️⃣ 𝐏𝐈𝐑𝐀𝐓𝐄𝐋𝐊 𝑺𝑬𝑨𝑹𝑪𝑯      
+ 7️⃣ 𝑳𝑨𝑵𝑲𝑨𝑺𝑼𝑩𝒁 𝑺𝑬𝑨𝑹𝑪𝑯
+ 8️⃣ 𝑯𝑬𝑳𝑨𝑺𝑼𝑩 𝑺𝑬𝑨𝑹𝑪𝑯 
+ 9️⃣ 𝑪𝑰𝑵𝑬𝑺𝑳 𝑺𝑬𝑨𝑹𝑪𝑯
+ 🔟 𝑺𝑼𝑩𝒁𝑳𝑲 𝑆𝐸𝐴𝐑𝐶𝐻
+1️⃣1️⃣ 𝐌𝐎𝐕𝐈𝐄𝐏𝐑𝐎 𝑆𝐸𝐴𝐑𝐶𝐻
+1️⃣2️⃣ 𝑴𝑶𝑽𝑰𝑬𝑺𝑼𝑩𝑳𝑲 𝑺𝑬𝑨𝑹𝑪𝑯
+1️⃣3️⃣ 𝐏𝐔𝐏𝐈𝐋𝐕𝐈𝐃𝐄𝐎 𝑆𝐸𝐴𝐑𝐶𝐻
+1️⃣4️⃣ 𝑺𝑰𝑵𝑯𝑨𝑳𝑨𝑪𝑨𝑹𝑻𝑶𝑶𝑵𝑺 𝑺𝑬𝑨𝑹𝑪𝑯
 
-9️⃣ 𝑪𝑰𝑵𝑬𝑺𝑼𝑩𝒁 𝐓𝐕 𝑆𝐸𝐴𝐑𝐶𝐻
+1️⃣5️⃣ 𝑪𝑰𝑵𝑬𝑺𝑼𝑩𝒁 𝐓𝐕 𝑆𝐸𝐴𝐑𝐶𝐻
+1️⃣6️⃣ 𝑪𝑰𝑵𝑬𝑴𝑿 𝐓𝐕 𝑺𝑬𝑨𝑹𝑪𝑯
  
  © Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳
  `;
@@ -190,14 +197,21 @@ cmd({
                     const selText = selection.text;
 
                     if (selText === '1') targetPattern = "cinesubz";
-                    else if (selText === '2') targetPattern = "sinhalasub";
-                    else if (selText === '3') targetPattern = "baiscopes";
+                    else if (selText === '2') targetPattern = "cinemx";
+                    else if (selText === '3') targetPattern = "sinhalasub";
                     else if (selText === '4') targetPattern = "chithrapata";
-                    else if (selText === '5') targetPattern = "piratelk";
-                    else if (selText === '6') targetPattern = "subzlk";
-                    else if (selText === '7') targetPattern = "moviepro";
-                    else if (selText === '8') targetPattern = "pupilvideo";
-                    else if (selText === '9') targetPattern = "cinesubztv";
+                    else if (selText === '5') targetPattern = "baiscopes";
+                    else if (selText === '6') targetPattern = "piratelk";
+                    else if (selText === '7') targetPattern = "lankasubz";
+                    else if (selText === '8') targetPattern = "helasub";
+                    else if (selText === '9') targetPattern = "cinesl";
+                    else if (selText === '10') targetPattern = "subzlk";
+                    else if (selText === '11') targetPattern = "moviepro";
+                    else if (selText === '12') targetPattern = "moviesublk";
+                    else if (selText === '13') targetPattern = "pupilvideo";
+                    else if (selText === '14') targetPattern = "sinhalacartoons";
+                    else if (selText === '15') targetPattern = "cinesubztv";
+                    else if (selText === '16') targetPattern = "cinemxtv";
                     
                     if (targetPattern) {
                         await conn.sendMessage(from, { react: { text: "🔍", key: selection.msg.key } });
