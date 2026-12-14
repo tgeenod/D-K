@@ -7,12 +7,13 @@ const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { cmd } = require('../command');
+const config = require('../config');
 
 const FFMPEG_BIN = (ffmpegInstaller && ffmpegInstaller.path) || 'ffmpeg';
 
 if (!globalThis.asSessions) globalThis.asSessions = new Map();
 const asSessions = globalThis.asSessions;
-const AS_MAX = 25, AS_SESS = 60;
+const AS_MAX = 25, AS_SESS = 60, AS_VID_SEC = 6, AS_MAX_BYTES = 220 * 1024;
 
 function asRun(args) {
   return new Promise((res, rej) => {
@@ -21,6 +22,11 @@ function asRun(args) {
       res({ stdout, stderr });
     });
   });
+}
+
+async function asRunFallback(primaryArgs, fallbackArgs) {
+  try { return await asRun(primaryArgs); }
+  catch (e) { if (!fallbackArgs) throw e; return await asRun(fallbackArgs); }
 }
 
 function asPatch(p) {
@@ -98,7 +104,7 @@ function asAddExif(webp, exif) {
   }
   if (!hasVp8x) {
     const v = Buffer.alloc(18);
-    v.write('VP8X', 0, 4, 'ascii'); v.writeUInt32LE(10, 4); v[8] = 0x18; v.writeUIntLE(511, 12, 3); v.writeUIntLE(511, 15, 3);
+    v.write('VP8X', 0, 4, 'ascii'); v.writeUInt32LE(10, 4); v[8] = anim ? 0x1a : 0x18; v.writeUIntLE(511, 12, 3); v.writeUIntLE(511, 15, 3);
     chunks.unshift(v);
   } else {
     for (const c of chunks) { if (c.toString('ascii', 0, 4) === 'VP8X' && c.length >= 18) { c[8] |= 0x08; if (anim) c[8] |= 0x02; break; } }
@@ -113,30 +119,43 @@ function asAddExif(webp, exif) {
 function asIsAnim(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 22) return false;
   if (buf.toString('ascii', 12, 16) === 'VP8X' && (buf[20] & 0x02) !== 0) return true;
-  return buf.includes(Buffer.from('ANIM'));
+  return buf.includes(Buffer.from('ANIM')) || buf.includes(Buffer.from('ANMF'));
 }
 
 async function asVideoWebp(buf) {
   const id = randomBytes(6).toString('hex'), inp = path.join(os.tmpdir(), 'as_vid_' + id + '.mp4'), outp = path.join(os.tmpdir(), 'as_out_' + id + '.webp');
   const tryOnce = async (fps, qv) => {
-    await asRun(['-y', '-i', inp, '-t', '10', '-vf', 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba,setsar=1', '-c:v', 'libwebp', '-lossless', '0', '-compression_level', '6', '-q:v', String(qv), '-loop', '0', '-preset', 'picture', '-an', '-vsync', '0', outp]);
+    const vf = 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba,setsar=1';
+    await asRunFallback(
+      ['-y', '-i', inp, '-t', String(AS_VID_SEC), '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-compression_level', '3', '-q:v', String(qv), '-loop', '0', '-preset', 'default', '-an', '-vsync', '0', outp],
+      ['-y', '-i', inp, '-t', String(AS_VID_SEC), '-vf', vf, '-c:v', 'webp', '-q:v', String(qv), '-loop', '0', '-an', outp]
+    );
     return await fs.readFile(outp);
   };
   try {
     await fs.writeFile(inp, buf);
     let webp = null;
-    for (const [fps, qv] of [[10, 85], [10, 75], [10, 70], [10, 60], [8, 50], [8, 40]]) { webp = await tryOnce(fps, qv); if (webp.length <= 500 * 1024) break; }
-    if (!webp || !asIsAnim(webp)) throw new Error('video did not animate');
+    for (const [fps, qv] of [[8, 65], [8, 50], [6, 40], [6, 28]]) {
+      webp = await tryOnce(fps, qv);
+      if (webp && webp.length > 0 && webp.length <= AS_MAX_BYTES && asIsAnim(webp)) break;
+    }
+    if (!webp || !webp.length) throw new Error('video conversion failed');
     return webp;
   } finally { await fs.unlink(inp).catch(() => {}); await fs.unlink(outp).catch(() => {}); }
 }
 
 async function asImageWebp(buf) {
   const id = randomBytes(6).toString('hex'), inp = path.join(os.tmpdir(), 'as_img_' + id + '.jpg'), outp = path.join(os.tmpdir(), 'as_img_out_' + id + '.webp');
+  const vf = 'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba,setsar=1';
   try {
     await fs.writeFile(inp, buf);
-    await asRun(['-y', '-i', inp, '-vf', 'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba,setsar=1', '-c:v', 'libwebp', '-lossless', '0', '-q:v', '85', '-compression_level', '6', '-an', outp]);
-    return await fs.readFile(outp);
+    await asRunFallback(
+      ['-y', '-i', inp, '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-q:v', '70', '-compression_level', '4', '-an', outp],
+      ['-y', '-i', inp, '-vf', vf, '-c:v', 'webp', '-q:v', '70', '-an', outp]
+    );
+    const out = await fs.readFile(outp);
+    if (!out || !out.length) throw new Error('image conversion failed');
+    return out;
   } finally { await fs.unlink(inp).catch(() => {}); await fs.unlink(outp).catch(() => {}); }
 }
 
@@ -164,7 +183,10 @@ async function asOgg(buf, ext) {
   const id = randomBytes(6).toString('hex'), inp = path.join(os.tmpdir(), 'as_au_' + id + '.' + (ext || 'mp3')), outp = path.join(os.tmpdir(), 'as_au_out_' + id + '.ogg');
   try {
     await fs.writeFile(inp, buf);
-    const { stderr } = await asRun(['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-af', 'aresample=48000:async=1:first_pts=0', '-c:a', 'libopus', '-b:a', '48k', '-vbr', 'on', '-compression_level', '10', '-ac', '1', '-ar', '48000', '-application', 'audio', '-avoid_negative_ts', 'make_zero', '-f', 'ogg', outp]);
+    const { stderr } = await asRunFallback(
+      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-af', 'aresample=48000:async=1:first_pts=0', '-c:a', 'libopus', '-b:a', '32k', '-vbr', 'on', '-compression_level', '5', '-ac', '1', '-ar', '48000', '-application', 'audio', '-avoid_negative_ts', 'make_zero', '-f', 'ogg', outp],
+      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-ac', '1', '-ar', '48000', '-c:a', 'opus', '-b:a', '32k', '-f', 'ogg', outp]
+    );
     const ogg = await fs.readFile(outp);
     if (!ogg || ogg.length < 200) throw new Error('Audio output too short.');
     return { ogg, secs: asDur(stderr) };
@@ -178,15 +200,17 @@ async function asAudio(sock, buf, ext, fallbackSecs) {
   audioMessage.seconds = Math.max(1, Math.min(AS_MAX, Math.round(picked)));
   audioMessage.ptt = true; audioMessage.mimetype = 'audio/ogg; codecs=opus';
   if (!audioMessage.waveform || !audioMessage.waveform.length) audioMessage.waveform = asWave(ogg);
-  return audioMessage;
+  return { audioMessage, ogg };
 }
 
-async function asSend(sock, chat, stickerBuf, animated, audioMsg) {
+async function asSend(sock, chat, stickerBuf, animated, audioBundle, quotedMsg) {
   asPatched();
-  const prep = await prepareWAMessageMedia({ sticker: stickerBuf, isAnimated: animated }, { upload: sock.waUploadToServer });
-  prep.stickerMessage.isAnimated = Boolean(animated); prep.stickerMessage.audioMessage = audioMsg;
-  const payload = { __proto__: prep, audioStickerMessage: { message: prep }, messageContextInfo: { messageSecret: randomBytes(32) } };
-  await sock.relayMessage(chat, payload, {});
+  const isAnim = Boolean(animated || asIsAnim(stickerBuf));
+  await sock.sendMessage(chat, { sticker: stickerBuf, isAnimated: isAnim }, { quoted: quotedMsg });
+  if (audioBundle && audioBundle.ogg) {
+    await new Promise((r) => setTimeout(r, 200));
+    await sock.sendMessage(chat, { audio: audioBundle.ogg, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: quotedMsg }).catch(() => {});
+  }
 }
 
 function asDetect(msgObj) {
@@ -206,6 +230,7 @@ function asDetect(msgObj) {
   if (/audio|ogg|opus|mpeg|mp3|wav|m4a|aac/i.test(mime) || /audioMessage/i.test(type)) return { kind: 'audio', mime: mime || 'audio/mpeg', seconds };
   return { kind: null, mime: '', seconds: 0 };
 }
+
 
 cmd({
   pattern: "audiosticker",
@@ -245,8 +270,8 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
         const audBuf = await dl(audNode, audId, audPart);
         if (!audBuf || !audBuf.length) throw new Error('Failed to download the audio file.');
         const ext = /ogg|opus/i.test(audInfo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(audInfo.mime) ? 'm4a' : 'mp3';
-        const audioMsg = await asAudio(sock, audBuf, ext, audInfo.seconds);
-        await asSend(sock, from, sess.stickerBuffer, sess.isAnimated, audioMsg);
+        const audioBundle = await asAudio(sock, audBuf, ext, audInfo.seconds);
+        await asSend(sock, from, sess.stickerBuffer, sess.isAnimated, audioBundle, msg);
         asClear(key); await setReact('✅');
       } catch (e) {
         sess.processing = false; console.error('[AUDIOSTICKER SESSION ERROR]', e);
@@ -269,7 +294,7 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
 
     await setReact('⏳');
     asPatched();
-    let pack = 'SILENT TECH', author = 'SILENT MD';
+    let pack = config.STICKER_NAME || 'SILENT TECH', author = config.OWNER_NAME || 'SILENT MD';
     if (raw.includes('|')) { const parts = raw.split('|').map((s) => s.trim()); if (parts[0]) pack = parts[0]; if (parts[1]) author = parts[1]; }
     const visNode = ownVis ? msg.message : qm, visInfo = ownVis ? own : quo;
     const visId = ownVis ? msg.key.id : ctx.stanzaId, visPart = ownVis ? (msg.key.participant || curSender) : (ctx.participant || curSender);
@@ -277,27 +302,27 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
     if (isVideo && vidSecs > AS_MAX) { await setReact('❌'); return sendTxt('⚠️ Maximum video duration is *' + AS_MAX + ' seconds* for Audio Stickers.'); }
     const visData = await dl(visNode, visId, visPart);
     if (!visData || !visData.length) throw new Error('Failed to download the photo/video media.');
-    const stickerBuf = await asSticker(visData, visInfo.kind, pack, author), animated = isVideo || asIsAnim(stickerBuf);
 
     if (ownVis && quoAud) {
       const audBuf = await dl(qm, ctx.stanzaId, ctx.participant || curSender);
       if (!audBuf || !audBuf.length) throw new Error('Failed to download the replied audio.');
       const ext = /ogg|opus/i.test(quo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(quo.mime) ? 'm4a' : 'mp3';
-      const audioMsg = await asAudio(sock, audBuf, ext, quo.seconds);
-      await asSend(sock, from, stickerBuf, animated, audioMsg);
+      const [stickerBuf, audioBundle] = await Promise.all([asSticker(visData, visInfo.kind, pack, author), asAudio(sock, audBuf, ext, quo.seconds)]);
+      await asSend(sock, from, stickerBuf, isVideo || asIsAnim(stickerBuf), audioBundle, msg);
       asClear(key); await setReact('✅');
       return;
     }
 
     if (isVideo) {
       try {
-        const audioMsg = await asAudio(sock, visData, 'mp4', vidSecs);
-        await asSend(sock, from, stickerBuf, true, audioMsg);
+        const [stickerBuf, audioBundle] = await Promise.all([asSticker(visData, 'video', pack, author), asAudio(sock, visData, 'mp4', vidSecs)]);
+        await asSend(sock, from, stickerBuf, true, audioBundle, msg);
         asClear(key); await setReact('✅');
         return;
       } catch {}
     }
 
+    const stickerBuf = await asSticker(visData, visInfo.kind, pack, author), animated = isVideo || asIsAnim(stickerBuf);
     asClear(key);
     const timer = setTimeout(() => {
       if (asSessions.has(key)) {
