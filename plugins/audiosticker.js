@@ -262,7 +262,7 @@ function asDetect(msgObj) {
 
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
+  alias: ["saudio", "audios"],
   react: "🔊",
   desc: "Create an audio sticker or voice note from photo, video, or audio.",
   category: "tools",
