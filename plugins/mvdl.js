@@ -586,6 +586,263 @@ cmd({
 });
 
 cmd({
+  pattern: "cinemxtv",
+  alias: ["cmxseries", "cmxtv"],
+  react: "📺",
+  filename: __filename
+}, async (conn, mek, m, { from, q }) => {
+
+  if (!q) {
+    return await conn.sendMessage(from, {
+      text: "*Use:* .cinemxtv <tvshow name>"
+    }, { quoted: mek });
+  }
+
+  try {
+    const cacheKey = `cinemx_tv_${q.toLowerCase()}`;
+    let movieList = movieCache.get(cacheKey);
+
+    if (!movieList) {
+      const url = `https://m-api-five.vercel.app/movie/cinemx/search?text=${encodeURIComponent(q)}`;
+      const res = await axios.get(url);
+      const data = res.data;
+
+      if (!data.status || !data.result?.length) {
+        return await conn.sendMessage(from, {
+          text: "*No TV Shows found for your query.*"
+        }, { quoted: mek });
+      }
+
+      const filteredSeries = data.result.filter(
+        item => (item.type || "").toLowerCase() === "series" || (item.link || "").includes("/series/")
+      );
+
+      if (!filteredSeries.length) {
+        return await conn.sendMessage(from, {
+          text: "*No TV Shows found for your query.*"
+        }, { quoted: mek });
+      }
+
+      movieList = filteredSeries.map((item, index) => ({
+        number: index + 1,
+        title: item.title,
+        sinhalatitle: item.sinhalatitle,
+        link: item.link,
+        image: item.image,
+        imdb: item.imdb,
+        type: item.typ,
+        year: item.year,
+        genres: item.genres || []
+      }));
+
+      movieCache.set(cacheKey, movieList);
+    }
+
+    let textList = "🔢 *Reply Below Number*\n━━━━━━━━━━━━━━━\n\n";
+    movieList.forEach((item) => {
+      textList += `🔸 *${item.number}. ${item.title} (${item.sinhalatitle})*\n`;
+    });
+    textList += "\n💬 *Reply with TV show number to view details.*";
+
+    const sentMsg = await conn.sendMessage(from, {
+      text: `*🔍 𝑪𝑰𝑵𝑬𝑴𝑿 𝑻𝑽 𝑺𝑬𝑹𝑰𝑬𝑺 𝑺𝑬𝑨𝑹𝑪𝑯 📺*\n\n${textList}\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+    }, { quoted: mek });
+
+    const movieMap = new Map();
+
+    const listener = async (update) => {
+      const msg = update.messages?.[0];
+      if (!msg?.message?.extendedTextMessage) return;
+
+      const replyText = msg.message.extendedTextMessage.text.trim();
+      const repliedId = msg.message.extendedTextMessage.contextInfo?.stanzaId;
+
+      if (replyText.toLowerCase() === "done") {
+        conn.ev.off("messages.upsert", listener);
+        return conn.sendMessage(from, { text: "✅ *Process Cancelled*" }, { quoted: msg });
+      }
+
+      if (repliedId === sentMsg.key.id) {
+        const num = parseInt(replyText);
+        const selected = movieList.find(m => m.number === num);
+        if (!selected) {
+          return conn.sendMessage(from, { text: "*Invalid TV show number.*" }, { quoted: msg });
+        }
+
+        await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+
+        const tvUrl = `https://m-api-five.vercel.app/tvshows/cinemx/details?url=${encodeURIComponent(selected.link)}`;
+        const tvRes = await axios.get(tvUrl);
+        const tvData = tvRes.data?.result;
+
+        const seasons = tvData?.seasons || [];
+        if (!seasons.length) {
+          return conn.sendMessage(from, { text: "*No seasons available for this TV show.*" }, { quoted: msg });
+        }
+
+        let tvInfo =
+          `🎬 *Title:* *${tvData.title || selected.title}*\n\n` 
+          `⭐ *Rating:* ${tvData.rating}\n` +
+          `🗓️ *Year:* ${selected.year}\n` +
+          `📂 *Type:* ${selected.type}\n` +
+          `⏱️ *Duration:* ${tvData.duration}\n` +
+          `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
+          `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n` +
+          `🆕 *Latest Episode:* ${tvData?.latestEpisode?.label}\n` +
+          `🎞️ *Total Episodes:* ${tvData?.totalEpisodes}\n\n` +
+          `📁 *Seasons:* 🔻\n\n`;
+
+        seasons.forEach((s, index) => {
+          const epCount = s.totalEpisodes || (s.episodes || []).length;
+          tvInfo += `🔷 ${index + 1}. *${s.title || `Season ${s.season || index + 1}`}* (${epCount} Episodes)\n`;
+        });
+        tvInfo += "\n🔢 *Reply with season number.*";
+
+        const cleanImage = tvData.image || tvData.poster || selected.image;
+
+        const seasonMsg = await conn.sendMessage(from, {
+          image: { url: cleanImage },
+          caption: tvInfo
+        }, { quoted: msg });
+
+        movieMap.set(seasonMsg.key.id, { step: "SEASON", selected, tvData, seasons });
+      }
+
+      else if (movieMap.has(repliedId)) {
+        const sessionData = movieMap.get(repliedId);
+        const num = parseInt(replyText);
+
+        if (sessionData.step === "SEASON") {
+          const chosenSeason = sessionData.seasons[num - 1];
+          if (!chosenSeason) {
+            return conn.sendMessage(from, { text: "*Invalid season number.*" }, { quoted: msg });
+          }
+
+          const tvData = sessionData.tvData;
+          const episodes = (chosenSeason.episodes || []).map((ep, idx) => ({
+            epinum: idx + 1,
+            code: ep.code || `S${String(chosenSeason.season || num).padStart(2, "0")} • EP${String(idx + 1).padStart(2, "0")}`,
+            title: ep.name || ep.title || `Episode ${idx + 1}`,
+            language: ep.language,
+            poster: ep.poster,
+            link: ep.url || ep.link
+          }));
+
+          if (!episodes.length) {
+            return conn.sendMessage(from, { text: "*No episodes found in this season.*" }, { quoted: msg });
+          }
+
+          let epInfo =
+            `🎬 *Title:* *${tvData?.title}*\n` +
+            `⭐ *Rating:* ${tvData.rating}\n` +
+            `🗓️ *Year:* ${selected.year}\n` +
+            `📂 *Type:* ${selected.type}\n` +
+            `⏱️ *Duration:* ${tvData.duration}\n` +
+            `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
+            `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n` +
+            `🎞️ *Total Episodes:* ${chosenSeason.totalEpisodes || episodes.length}\n\n` +
+            `📺 *${chosenSeason.title || `Season ${chosenSeason.season || num}`} Episodes:* 🔻\n\n`;
+
+          episodes.forEach((ep) => {
+            epInfo += `🔹 *${ep.epinum}. ${ep.code}* — ${ep.title} [${ep.language}]\n`;
+          });
+          epInfo += "\n🔢 *Reply with episode number.*";
+
+          const cleanImage = tvData.image || tvData.poster;
+
+          const epMsg = await conn.sendMessage(from, {
+            image: { url: cleanImage },
+            caption: epInfo
+          }, { quoted: msg });
+
+          movieMap.set(epMsg.key.id, { step: "EPISODE", selected: sessionData.selected, tvData: sessionData.tvData, episodes });
+        }
+
+        else if (sessionData.step === "EPISODE") {
+          const chosenEp = sessionData.episodes.find(e => parseInt(e.epinum) === num);
+          if (!chosenEp) {
+            return conn.sendMessage(from, { text: "*Invalid episode number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "🎯", key: msg.key } });
+
+          const epUrl = `https://m-api-five.vercel.app/episodes/cinemx/details?url=${encodeURIComponent(chosenEp.link)}`;
+          const epRes = await axios.get(epUrl);
+          const epData = epRes.data?.result;
+
+          const dllinks = (epData?.dllinks || []).filter(
+            d => d.dllink && !d.dllink.includes("t.me") && !d.vip
+          );
+          if (!dllinks.length) {
+            return conn.sendMessage(from, { text: "*No download links available.*" }, { quoted: msg });
+          }
+
+          let dlInfo =
+            `🎬 *Title:* *${epData.title}*\n\n` +
+            `📌 *Episode:* ${chosenEp.code} — ${chosenEp.title}\n` +
+            `🌐 *Language:* ${chosenEp.language}\n` +
+            `📅 *Date:* ${epData.date}\n\n` +
+            `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
+
+          dllinks.forEach((d, index) => {
+            dlInfo += `♦️ ${index + 1}. *${d.quality}* — ${d.size || "N/A"} | ${d.server || "N/A"} (${d.language || "N/A"})\n`;
+          });
+          dlInfo += "\n🔢 *Reply with quality number to download.*";
+
+          const cleanImage = sessionData.tvData?.image || sessionData.selected?.image;
+
+          const downloadMsg = await conn.sendMessage(from, {
+            image: { url: cleanImage },
+            caption: dlInfo
+          }, { quoted: msg });
+
+          movieMap.set(downloadMsg.key.id, {
+            step: "DOWNLOAD",
+            downloads: dllinks,
+            maintitle: epData.maintitle || epData.title,
+            episodetitle: `${chosenEp.code} - ${chosenEp.title}`
+          });
+        }
+
+        else if (sessionData.step === "DOWNLOAD") {
+          const { downloads, maintitle, episodetitle } = sessionData;
+          const chosen = downloads[num - 1];
+          if (!chosen) {
+            return conn.sendMessage(from, { text: "*Invalid quality number.*" }, { quoted: msg });
+          }
+
+          await conn.sendMessage(from, { react: { text: "📥", key: msg.key } });
+
+          const finalDownloadUrl = chosen.dllink;
+
+          const size = (chosen.size || "").toLowerCase();
+          if (size) {
+            const sizeGB = size.includes("gb") ? parseFloat(size) : parseFloat(size) / 1024;
+            if (sizeGB > 2) {
+              return conn.sendMessage(from, { text: `⚠️ *Large File (${chosen.size})*` }, { quoted: msg });
+            }
+          }
+
+          const fileName = chosen.fileName || `${maintitle} - ${episodetitle} - ${chosen.quality}.mp4`;
+
+          await conn.sendMessage(from, {
+            document: { url: finalDownloadUrl },
+            mimetype: "video/mp4",
+            fileName,
+            caption: `🎬 *${maintitle}*\n📺 *${episodetitle}*\n🎥 *${chosen.quality}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
+          }, { quoted: msg });
+        }
+      }
+    };
+
+    conn.ev.on("messages.upsert", listener);
+
+  } catch (err) {
+    await conn.sendMessage(from, { text: `*Error:* ${err.message}` }, { quoted: mek });
+  }
+});
+
+cmd({
   pattern: "cinesubz",
   alias: ["cine"],
   react: "🎬",
@@ -1075,8 +1332,7 @@ cmd({
 
     let textList = "🔢 𝑅𝑒𝑝𝑙𝑦 𝐵𝑒𝑙𝑜ｗ 𝑁𝑢𝑚𝑏𝑒𝑟\n━━━━━━━━━━━━━━━━━\n\n";
     movieList.forEach((m) => {
-      const displayTitle = m.sinhalatitle ? `${m.title} (${m.sinhalatitle})` : m.title;
-      textList += `🔸 *${m.number}. ${displayTitle}*\n`;
+      textList += `🔸 *${m.number}. ${item.title} (${item.sinhalatitle})*\n`;
     });
     textList += "\n💬 *Reply with movie number to view details.*";
 
