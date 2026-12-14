@@ -5,6 +5,7 @@ const { randomBytes } = require('node:crypto');
 const os = require('node:os');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { cmd } = require('../command');
 
 if (!globalThis.asSessions) globalThis.asSessions = new Map();
 const asSessions = globalThis.asSessions;
@@ -205,7 +206,7 @@ function asDetect(msgObj) {
 
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "audios"],
+  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
   react: "🔊",
   desc: "Create an audio sticker or voice note from photo, video, or audio.",
   category: "tools",
