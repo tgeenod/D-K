@@ -200,17 +200,17 @@ async function asAudio(sock, buf, ext, fallbackSecs) {
   audioMessage.seconds = Math.max(1, Math.min(AS_MAX, Math.round(picked)));
   audioMessage.ptt = true; audioMessage.mimetype = 'audio/ogg; codecs=opus';
   if (!audioMessage.waveform || !audioMessage.waveform.length) audioMessage.waveform = asWave(ogg);
-  return { audioMessage, ogg };
+  return audioMessage;
 }
 
-async function asSend(sock, chat, stickerBuf, animated, audioBundle, quotedMsg) {
+async function asSend(sock, chat, stickerBuf, animated, audioMsg) {
   asPatched();
   const isAnim = Boolean(animated || asIsAnim(stickerBuf));
-  await sock.sendMessage(chat, { sticker: stickerBuf, isAnimated: isAnim }, { quoted: quotedMsg });
-  if (audioBundle && audioBundle.ogg) {
-    await new Promise((r) => setTimeout(r, 200));
-    await sock.sendMessage(chat, { audio: audioBundle.ogg, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: quotedMsg }).catch(() => {});
-  }
+  const prep = await prepareWAMessageMedia({ sticker: stickerBuf, isAnimated: isAnim }, { upload: sock.waUploadToServer });
+  prep.stickerMessage.isAnimated = isAnim;
+  if (audioMsg) prep.stickerMessage.audioMessage = audioMsg;
+  const payload = { __proto__: prep, audioStickerMessage: { message: prep }, messageContextInfo: { messageSecret: randomBytes(32) } };
+  await sock.relayMessage(chat, payload, {});
 }
 
 function asDetect(msgObj) {
@@ -231,10 +231,9 @@ function asDetect(msgObj) {
   return { kind: null, mime: '', seconds: 0 };
 }
 
-
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "audios"],
+  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
   react: "🔊",
   desc: "Create an audio sticker or voice note from photo, video, or audio.",
   category: "tools",
@@ -270,8 +269,8 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
         const audBuf = await dl(audNode, audId, audPart);
         if (!audBuf || !audBuf.length) throw new Error('Failed to download the audio file.');
         const ext = /ogg|opus/i.test(audInfo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(audInfo.mime) ? 'm4a' : 'mp3';
-        const audioBundle = await asAudio(sock, audBuf, ext, audInfo.seconds);
-        await asSend(sock, from, sess.stickerBuffer, sess.isAnimated, audioBundle, msg);
+        const audioMsg = await asAudio(sock, audBuf, ext, audInfo.seconds);
+        await asSend(sock, from, sess.stickerBuffer, sess.isAnimated, audioMsg);
         asClear(key); await setReact('✅');
       } catch (e) {
         sess.processing = false; console.error('[AUDIOSTICKER SESSION ERROR]', e);
@@ -307,16 +306,16 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
       const audBuf = await dl(qm, ctx.stanzaId, ctx.participant || curSender);
       if (!audBuf || !audBuf.length) throw new Error('Failed to download the replied audio.');
       const ext = /ogg|opus/i.test(quo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(quo.mime) ? 'm4a' : 'mp3';
-      const [stickerBuf, audioBundle] = await Promise.all([asSticker(visData, visInfo.kind, pack, author), asAudio(sock, audBuf, ext, quo.seconds)]);
-      await asSend(sock, from, stickerBuf, isVideo || asIsAnim(stickerBuf), audioBundle, msg);
+      const [stickerBuf, audioMsg] = await Promise.all([asSticker(visData, visInfo.kind, pack, author), asAudio(sock, audBuf, ext, quo.seconds)]);
+      await asSend(sock, from, stickerBuf, isVideo || asIsAnim(stickerBuf), audioMsg);
       asClear(key); await setReact('✅');
       return;
     }
 
     if (isVideo) {
       try {
-        const [stickerBuf, audioBundle] = await Promise.all([asSticker(visData, 'video', pack, author), asAudio(sock, visData, 'mp4', vidSecs)]);
-        await asSend(sock, from, stickerBuf, true, audioBundle, msg);
+        const [stickerBuf, audioMsg] = await Promise.all([asSticker(visData, 'video', pack, author), asAudio(sock, visData, 'mp4', vidSecs)]);
+        await asSend(sock, from, stickerBuf, true, audioMsg);
         asClear(key); await setReact('✅');
         return;
       } catch {}
