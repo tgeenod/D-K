@@ -687,7 +687,7 @@ cmd({
           `📂 *Type:* ${selected.type}\n` +
           `⏱️ *Duration:* ${tvData.duration}\n` +
           `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
-          `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n` +
+          `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n\n` +
           `🆕 *Latest Episode:* ${tvData?.latestEpisode?.label}\n` +
           `🎞️ *Total Episodes:* ${tvData?.totalEpisodes}\n\n` +
           `📁 *Seasons:* 🔻\n\n`;
@@ -732,13 +732,13 @@ cmd({
           }
 
           let epInfo =
-            `🎬 *Title:* *${tvData?.title}*\n` +
+            `🎬 *Title:* *${tvData?.title}*\n\n` +
             `⭐ *Rating:* ${tvData.rating}\n` +
             `🗓️ *Year:* ${selected.year}\n` +
             `📂 *Type:* ${selected.type}\n` +
             `⏱️ *Duration:* ${tvData.duration}\n` +
             `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
-            `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n` +
+            `👤 *Directors:* ${(tvData?.directors || []).join(", ")}\n\n` +
             `🎞️ *Total Episodes:* ${chosenSeason.totalEpisodes || episodes.length}\n\n` +
             `📺 *${chosenSeason.title || `Season ${chosenSeason.season || num}`} Episodes:* 🔻\n\n`;
 
