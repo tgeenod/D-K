@@ -111,33 +111,64 @@ function asClear(key) { const ex = asSessions.get(key); if (ex && ex.timer) clea
 function asExifData(pack, author) {
   const json = { 'sticker-pack-id': 'com.silenttech.audiosticker', 'sticker-pack-name': String(pack || ''), 'sticker-pack-publisher': String(author || ''), emojis: ['🔊'] };
   const head = Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00]);
-  const jb = Buffer.from(JSON.stringify(json), 'utf-8'), exif = Buffer.concat([head, jb]);
-  exif.writeUIntLE(jb.length, 14, 4);
+  const jb = Buffer.from(JSON.stringify(json), 'utf-8');
+  const exif = Buffer.concat([head, jb]);
+  if (exif.length >= 18) exif.writeUIntLE(jb.length, 14, 4);
   return exif;
+}
+
+function asBuildVp8x(anim) {
+  const v = Buffer.alloc(18);
+  v.write('VP8X', 0, 4, 'ascii');
+  v.writeUInt32LE(10, 4);
+  v[8] = anim ? 0x1a : 0x18;
+  v.writeUIntLE(511, 12, 3);
+  v.writeUIntLE(511, 15, 3);
+  return v;
 }
 
 function asAddExif(webp, exif) {
   if (!Buffer.isBuffer(webp) || webp.length < 16 || webp.toString('ascii', 0, 4) !== 'RIFF' || webp.toString('ascii', 8, 12) !== 'WEBP') return webp;
+  if (!Buffer.isBuffer(exif) || !exif.length) return webp;
+
   const chunks = [];
   let off = 12, hasVp8x = false, anim = false;
   while (off + 8 <= webp.length) {
-    const id = webp.toString('ascii', off, off + 4), size = webp.readUInt32LE(off + 4), end = Math.min(webp.length, off + 8 + size + (size % 2));
+    const id = webp.toString('ascii', off, off + 4);
+    const size = webp.readUInt32LE(off + 4);
+    const end = Math.min(webp.length, off + 8 + size + (size % 2));
+    if (end <= off + 8) break;
     if (id === 'VP8X') hasVp8x = true;
     if (id === 'ANIM' || id === 'ANMF') anim = true;
     if (id !== 'EXIF') chunks.push(webp.subarray(off, end));
     off = end;
   }
+
   if (!hasVp8x) {
-    const v = Buffer.alloc(18);
-    v.write('VP8X', 0, 4, 'ascii'); v.writeUInt32LE(10, 4); v[8] = anim ? 0x1a : 0x18; v.writeUIntLE(511, 12, 3); v.writeUInt32LE(511, 15, 3);
-    chunks.unshift(v);
+    chunks.unshift(asBuildVp8x(anim));
   } else {
-    for (const c of chunks) { if (c.toString('ascii', 0, 4) === 'VP8X' && c.length >= 18) { c[8] |= 0x08; if (anim) c[8] |= 0x02; break; } }
+    for (let i = 0; i < chunks.length; i++) {
+      const c = chunks[i];
+      if (Buffer.isBuffer(c) && c.length >= 8 && c.toString('ascii', 0, 4) === 'VP8X') {
+        const fixed = asBuildVp8x(anim);
+        if (c.length >= 9) fixed[8] = c[8] | 0x08 | (anim ? 0x02 : 0x00);
+        if (c.length >= 15) fixed.writeUIntLE(c.readUIntLE(12, 3), 12, 3);
+        if (c.length >= 18) fixed.writeUIntLE(c.readUIntLE(15, 3), 15, 3);
+        chunks[i] = fixed;
+        break;
+      }
+    }
   }
-  const pad = exif.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0), h = Buffer.alloc(8);
-  h.write('EXIF', 0, 4, 'ascii'); h.writeUInt32LE(exif.length, 4);
-  const body = Buffer.concat([...chunks, Buffer.concat([h, exif, pad])]), out = Buffer.alloc(12);
-  out.write('RIFF', 0, 4, 'ascii'); out.writeUInt32LE(body.length + 4, 4); out.write('WEBP', 8, 4, 'ascii');
+
+  const pad = exif.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0);
+  const h = Buffer.alloc(8);
+  h.write('EXIF', 0, 4, 'ascii');
+  h.writeUInt32LE(exif.length, 4);
+  const body = Buffer.concat([...chunks, h, exif, pad]);
+  const out = Buffer.alloc(12);
+  out.write('RIFF', 0, 4, 'ascii');
+  out.writeUInt32LE(body.length + 4, 4);
+  out.write('WEBP', 8, 4, 'ascii');
   return Buffer.concat([out, body]);
 }
 
