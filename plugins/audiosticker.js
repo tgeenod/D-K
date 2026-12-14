@@ -284,7 +284,7 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
         const rem = Math.max(1, Math.ceil((sess.expiresAt - Date.now()) / 1000));
         return sendTxt('⏳ *SESSION ACTIVE (' + rem + ' SECONDS REMAINING)*\n\nPlease reply to an *MP3 / Voice Note* with *' + curPrefix + 'audiosticker*.\nType *' + curPrefix + 'audiosticker cancel* to cancel.');
       }
-      return sendTxt('✦ *AUDIO STICKER GENERATOR* ✦\n> _Create a sticker that plays sound when tapped._\n\n*PHOTO MODE*\n1. Reply to a *Photo* with *' + curPrefix + 'audiosticker*\n2. Then reply to an *MP3 / Voice Note* (max 25s) with *' + curPrefix + 'audiosticker*\n\n*VIDEO MODE*\nReply to a *Video (max 25s)* with *' + curPrefix + 'audiosticker* — it becomes an animated sticker with the video audio.\n\nCustom pack: *' + curPrefix + 'audiosticker PackName|Author*');
+      return sendTxt('✦ *AUDIO STICKER GENERATOR* ✦\n> _Create a sticker that plays sound when tapped._\n\n*PHOTO MODE*\n1. Reply to a *Photo* with *' + curPrefix + 'audiosticker*\n2. Then reply to an *MP3 / Voice Note* (max 25s) with *' + curPrefix + 'audiosticker*\n\n*VIDEO MODE*\nReply to a *Video* with *' + curPrefix + 'audiosticker* — videos over 25s are auto-trimmed to fit.\n\nCustom pack: *' + curPrefix + 'audiosticker PackName|Author*');
     }
 
     if (!ownVis && !quoVis && (ownAud || quoAud)) {
@@ -297,8 +297,7 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
     if (raw.includes('|')) { const parts = raw.split('|').map((s) => s.trim()); if (parts[0]) pack = parts[0]; if (parts[1]) author = parts[1]; }
     const visNode = ownVis ? msg.message : qm, visInfo = ownVis ? own : quo;
     const visId = ownVis ? msg.key.id : ctx.stanzaId, visPart = ownVis ? (msg.key.participant || curSender) : (ctx.participant || curSender);
-    const isVideo = visInfo.kind === 'video', vidSecs = visInfo.seconds || 0;
-    if (isVideo && vidSecs > AS_MAX) { await setReact('❌'); return sendTxt('⚠️ Maximum video duration is *' + AS_MAX + ' seconds* for Audio Stickers.'); }
+    const isVideo = visInfo.kind === 'video', vidSecs = Math.min(AS_MAX, visInfo.seconds || 0);
     const visData = await dl(visNode, visId, visPart);
     if (!visData || !visData.length) throw new Error('Failed to download the photo/video media.');
 
