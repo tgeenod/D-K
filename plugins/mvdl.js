@@ -630,7 +630,7 @@ cmd({
         link: item.link,
         image: item.image,
         imdb: item.imdb,
-        type: item.typ,
+        type: item.type,
         year: item.year,
         genres: item.genres || []
       }));
@@ -681,7 +681,7 @@ cmd({
         }
 
         let tvInfo =
-          `🎬 *Title:* *${tvData.title || selected.title}*\n\n` 
+          `🎬 *Title:* *${tvData.title || selected.title}*\n\n` +
           `⭐ *Rating:* ${tvData.rating}\n` +
           `🗓️ *Year:* ${selected.year}\n` +
           `📂 *Type:* ${selected.type}\n` +
@@ -719,13 +719,12 @@ cmd({
           }
 
           const tvData = sessionData.tvData;
+          const selected = sessionData.selected;
           const episodes = (chosenSeason.episodes || []).map((ep, idx) => ({
-            epinum: idx + 1,
-            code: ep.code || `S${String(chosenSeason.season || num).padStart(2, "0")} • EP${String(idx + 1).padStart(2, "0")}`,
+            epinum: ep.epinum || idx + 1,
             title: ep.name || ep.title || `Episode ${idx + 1}`,
-            language: ep.language,
-            poster: ep.poster,
-            link: ep.url || ep.link
+            date: ep.date || tvData?.date || "N/A",
+            link: ep.link || ep.url
           }));
 
           if (!episodes.length) {
@@ -744,7 +743,7 @@ cmd({
             `📺 *${chosenSeason.title || `Season ${chosenSeason.season || num}`} Episodes:* 🔻\n\n`;
 
           episodes.forEach((ep) => {
-            epInfo += `🔹 *${ep.epinum}. ${ep.code}* — ${ep.title} [${ep.language}]\n`;
+            epInfo += `🔹 *${ep.epinum}. ${ep.title}* (${ep.date})\n`;
           });
           epInfo += "\n🔢 *Reply with episode number.*";
 
@@ -779,9 +778,8 @@ cmd({
 
           let dlInfo =
             `🎬 *Title:* *${epData.title}*\n\n` +
-            `📌 *Episode:* ${chosenEp.code} — ${chosenEp.title}\n` +
-            `🌐 *Language:* ${chosenEp.language}\n` +
-            `📅 *Date:* ${epData.date}\n\n` +
+            `📌 *Episode:* ${chosenEp.title} (EpiNum ${chosenEp.epinum})\n` +
+            `📅 *Date:* ${epData.date || chosenEp.date}\n\n` +
             `🎥 *𝑫𝒐𝒘𝒏𝒍𝒐𝒂𝒅 𝑳𝒊𝒏𝒌𝒔:* 📥\n\n`;
 
           dllinks.forEach((d, index) => {
@@ -800,7 +798,7 @@ cmd({
             step: "DOWNLOAD",
             downloads: dllinks,
             maintitle: epData.maintitle || epData.title,
-            episodetitle: `${chosenEp.code} - ${chosenEp.title}`
+            episodetitle: chosenEp.title
           });
         }
 
