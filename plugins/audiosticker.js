@@ -13,7 +13,7 @@ const FFMPEG_BIN = (ffmpegInstaller && ffmpegInstaller.path) || 'ffmpeg';
 
 if (!globalThis.asSessions) globalThis.asSessions = new Map();
 const asSessions = globalThis.asSessions;
-const AS_MAX = 25, AS_SESS = 60, AS_VID_SEC = 6, AS_MAX_BYTES = 220 * 1024;
+const AS_MAX = 25, AS_SESS = 60, AS_VID_SEC = 25, AS_MAX_BYTES = 110 * 1024;
 
 function asRun(args) {
   return new Promise((res, rej) => {
@@ -32,14 +32,24 @@ async function asRunFallback(primaryArgs, fallbackArgs) {
 function asPatch(p) {
   const M = p && p.Message;
   if (!M || M.asPatched) return;
-  if (M.StickerMessage) {
+  const Writer = p && p.Writer;
+
+  if (M.StickerMessage && typeof M.StickerMessage.encode === 'function') {
     const enc = M.StickerMessage.encode;
     M.StickerMessage.encode = function (msg, w) {
       const audio = msg && msg.audioMessage;
       if (audio && Object.prototype.hasOwnProperty.call(msg, 'audioMessage')) delete msg.audioMessage;
-      const out = enc.call(this, msg, w);
-      if (audio && M.AudioMessage) { msg.audioMessage = audio; M.AudioMessage.encode(audio, w.uint32(210).fork()).ldelim(); }
-      return out;
+      const writer = (w && typeof w.uint32 === 'function') ? w : (Writer && typeof Writer.create === 'function' ? Writer.create() : null);
+      if (!writer) {
+        if (audio) msg.audioMessage = audio;
+        return enc.call(this, msg, w);
+      }
+      const out = enc.call(this, msg, writer);
+      if (audio && M.AudioMessage && typeof M.AudioMessage.encode === 'function') {
+        msg.audioMessage = audio;
+        M.AudioMessage.encode(audio, writer.uint32(210).fork()).ldelim();
+      }
+      return w && typeof w.uint32 === 'function' ? out : writer.finish();
     };
     if (typeof M.StickerMessage.fromObject === 'function') {
       const fromObj = M.StickerMessage.fromObject;
@@ -50,17 +60,32 @@ function asPatch(p) {
       };
     }
   }
-  const encMsg = M.encode;
-  M.encode = function (msg, w) {
-    const asm = msg && msg.audioStickerMessage;
-    if (asm) {
-      if (Object.prototype.hasOwnProperty.call(msg, 'stickerMessage')) delete msg.stickerMessage;
-      if (Object.prototype.hasOwnProperty.call(msg, 'audioStickerMessage')) delete msg.audioStickerMessage;
-    }
-    const out = encMsg.call(this, msg, w);
-    if (asm && M.FutureProofMessage) { msg.audioStickerMessage = asm; M.FutureProofMessage.encode(asm, w.uint32(1074).fork()).ldelim(); }
-    return out;
-  };
+
+  if (typeof M.encode === 'function') {
+    const encMsg = M.encode;
+    M.encode = function (msg, w) {
+      const asm = msg && msg.audioStickerMessage;
+      if (asm) {
+        if (Object.prototype.hasOwnProperty.call(msg, 'stickerMessage')) delete msg.stickerMessage;
+        if (Object.prototype.hasOwnProperty.call(msg, 'audioStickerMessage')) delete msg.audioStickerMessage;
+      }
+      const writer = (w && typeof w.uint32 === 'function') ? w : (Writer && typeof Writer.create === 'function' ? Writer.create() : null);
+      if (!writer) {
+        if (asm) {
+          msg.audioStickerMessage = asm;
+          if (asm.message && asm.message.stickerMessage) msg.stickerMessage = asm.message.stickerMessage;
+        }
+        return encMsg.call(this, msg, w);
+      }
+      const out = encMsg.call(this, msg, writer);
+      if (asm && M.FutureProofMessage && typeof M.FutureProofMessage.encode === 'function') {
+        msg.audioStickerMessage = asm;
+        M.FutureProofMessage.encode(asm, writer.uint32(1074).fork()).ldelim();
+      }
+      return w && typeof w.uint32 === 'function' ? out : writer.finish();
+    };
+  }
+
   if (typeof M.fromObject === 'function') {
     const fromObj = M.fromObject;
     M.fromObject = function (o) {
@@ -104,7 +129,7 @@ function asAddExif(webp, exif) {
   }
   if (!hasVp8x) {
     const v = Buffer.alloc(18);
-    v.write('VP8X', 0, 4, 'ascii'); v.writeUInt32LE(10, 4); v[8] = anim ? 0x1a : 0x18; v.writeUIntLE(511, 12, 3); v.writeUIntLE(511, 15, 3);
+    v.write('VP8X', 0, 4, 'ascii'); v.writeUInt32LE(10, 4); v[8] = anim ? 0x1a : 0x18; v.writeUIntLE(511, 12, 3); v.writeUInt32LE(511, 15, 3);
     chunks.unshift(v);
   } else {
     for (const c of chunks) { if (c.toString('ascii', 0, 4) === 'VP8X' && c.length >= 18) { c[8] |= 0x08; if (anim) c[8] |= 0x02; break; } }
@@ -127,7 +152,7 @@ async function asVideoWebp(buf) {
   const tryOnce = async (fps, qv) => {
     const vf = 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba,setsar=1';
     await asRunFallback(
-      ['-y', '-i', inp, '-t', String(AS_VID_SEC), '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-compression_level', '3', '-q:v', String(qv), '-loop', '0', '-preset', 'default', '-an', '-vsync', '0', outp],
+      ['-y', '-i', inp, '-t', String(AS_VID_SEC), '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-compression_level', '1', '-q:v', String(qv), '-loop', '0', '-preset', 'default', '-an', '-vsync', '0', outp],
       ['-y', '-i', inp, '-t', String(AS_VID_SEC), '-vf', vf, '-c:v', 'webp', '-q:v', String(qv), '-loop', '0', '-an', outp]
     );
     return await fs.readFile(outp);
@@ -135,7 +160,7 @@ async function asVideoWebp(buf) {
   try {
     await fs.writeFile(inp, buf);
     let webp = null;
-    for (const [fps, qv] of [[8, 65], [8, 50], [6, 40], [6, 28]]) {
+    for (const [fps, qv] of [[5, 35], [5, 22], [4, 15]]) {
       webp = await tryOnce(fps, qv);
       if (webp && webp.length > 0 && webp.length <= AS_MAX_BYTES && asIsAnim(webp)) break;
     }
@@ -150,8 +175,8 @@ async function asImageWebp(buf) {
   try {
     await fs.writeFile(inp, buf);
     await asRunFallback(
-      ['-y', '-i', inp, '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-q:v', '70', '-compression_level', '4', '-an', outp],
-      ['-y', '-i', inp, '-vf', vf, '-c:v', 'webp', '-q:v', '70', '-an', outp]
+      ['-y', '-i', inp, '-vf', vf, '-c:v', 'libwebp', '-lossless', '0', '-q:v', '50', '-compression_level', '2', '-an', outp],
+      ['-y', '-i', inp, '-vf', vf, '-c:v', 'webp', '-q:v', '50', '-an', outp]
     );
     const out = await fs.readFile(outp);
     if (!out || !out.length) throw new Error('image conversion failed');
@@ -184,8 +209,8 @@ async function asOgg(buf, ext) {
   try {
     await fs.writeFile(inp, buf);
     const { stderr } = await asRunFallback(
-      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-af', 'aresample=48000:async=1:first_pts=0', '-c:a', 'libopus', '-b:a', '32k', '-vbr', 'on', '-compression_level', '5', '-ac', '1', '-ar', '48000', '-application', 'audio', '-avoid_negative_ts', 'make_zero', '-f', 'ogg', outp],
-      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-ac', '1', '-ar', '48000', '-c:a', 'opus', '-b:a', '32k', '-f', 'ogg', outp]
+      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-af', 'aresample=48000:async=1:first_pts=0', '-c:a', 'libopus', '-b:a', '24k', '-vbr', 'on', '-compression_level', '2', '-ac', '1', '-ar', '48000', '-application', 'audio', '-avoid_negative_ts', 'make_zero', '-f', 'ogg', outp],
+      ['-y', '-i', inp, '-vn', '-map', '0:a:0', '-t', String(AS_MAX), '-ac', '1', '-ar', '48000', '-c:a', 'opus', '-b:a', '24k', '-f', 'ogg', outp]
     );
     const ogg = await fs.readFile(outp);
     if (!ogg || ogg.length < 200) throw new Error('Audio output too short.');
@@ -210,7 +235,11 @@ async function asSend(sock, chat, stickerBuf, animated, audioMsg) {
   prep.stickerMessage.isAnimated = isAnim;
   if (audioMsg) prep.stickerMessage.audioMessage = audioMsg;
   const payload = { __proto__: prep, audioStickerMessage: { message: prep }, messageContextInfo: { messageSecret: randomBytes(32) } };
-  await sock.relayMessage(chat, payload, {});
+  try {
+    await sock.relayMessage(chat, payload, {});
+  } catch {
+    await sock.sendMessage(chat, { sticker: stickerBuf, isAnimated: isAnim });
+  }
 }
 
 function asDetect(msgObj) {
@@ -233,24 +262,26 @@ function asDetect(msgObj) {
 
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "audios"],
+  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
   react: "🔊",
   desc: "Create an audio sticker or voice note from photo, video, or audio.",
   category: "tools",
   filename: __filename
 },
-async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
+async (conn, mek, m, { from, args, q, reply, react, prefix }) => {
   try {
-    const sock = conn, msg = m || mek, curSender = sender || msg?.key?.participant || msg?.sender || from, curPrefix = prefix || '';
-    const sendTxt = async (txt) => (typeof reply === 'function' ? reply(txt) : sock.sendMessage(from, { text: txt }, { quoted: msg }));
+    const sock = conn, msg = m || mek;
+    const chat = from || msg?.key?.remoteJid;
+    const curPrefix = prefix || config.PREFIX || '.';
+    const sendTxt = async (txt) => (typeof reply === 'function' ? reply(txt) : sock.sendMessage(chat, { text: txt }, { quoted: msg }));
     const setReact = async (e) => {
       if (typeof react === 'function') { try { await react(e); return; } catch {} }
-      try { await sock.sendMessage(from, { react: { text: e, key: msg.key } }); } catch {}
+      try { await sock.sendMessage(chat, { react: { text: e, key: msg.key } }); } catch {}
     };
-    const dl = async (msgObj, keyId, part) => downloadMediaMessage({ key: { remoteJid: from, id: keyId, participant: part }, message: msgObj }, 'buffer', {});
+    const dl = async (msgObj, keyId, part) => downloadMediaMessage({ key: { remoteJid: chat, id: keyId, participant: part }, message: msgObj }, 'buffer', {});
 
-    const key = from + ':' + curSender, sess = asSessions.get(key), raw = String(q || (Array.isArray(args) ? args.join(' ') : args) || '').trim();
-    const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo || msg.message?.videoMessage?.contextInfo || {};
+    const key = chat, sess = asSessions.get(key), raw = String(q || (Array.isArray(args) ? args.join(' ') : args) || '').trim();
+    const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo || msg.message?.videoMessage?.contextInfo || msg.message?.audioMessage?.contextInfo || {};
     const qm = ctx.quotedMessage, own = asDetect(msg.message), quo = asDetect(qm);
     const ownVis = own.kind === 'video' || own.kind === 'image' || own.kind === 'webp', quoVis = quo.kind === 'video' || quo.kind === 'image' || quo.kind === 'webp';
     const ownAud = own.kind === 'audio', quoAud = quo.kind === 'audio';
@@ -263,14 +294,15 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
 
     if (sess && !sess.processing && (ownAud || quoAud) && !ownVis && !quoVis) {
       const audNode = ownAud ? msg.message : qm, audInfo = ownAud ? own : quo;
-      const audId = ownAud ? msg.key.id : ctx.stanzaId, audPart = ownAud ? (msg.key.participant || curSender) : (ctx.participant || curSender);
+      const audId = ownAud ? msg.key.id : ctx.stanzaId;
+      const audPart = ownAud ? msg.key.participant : ctx.participant;
       sess.processing = true; await setReact('⏳');
       try {
         const audBuf = await dl(audNode, audId, audPart);
         if (!audBuf || !audBuf.length) throw new Error('Failed to download the audio file.');
         const ext = /ogg|opus/i.test(audInfo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(audInfo.mime) ? 'm4a' : 'mp3';
         const audioMsg = await asAudio(sock, audBuf, ext, audInfo.seconds);
-        await asSend(sock, from, sess.stickerBuffer, sess.isAnimated, audioMsg);
+        await asSend(sock, chat, sess.stickerBuffer, sess.isAnimated, audioMsg);
         asClear(key); await setReact('✅');
       } catch (e) {
         sess.processing = false; console.error('[AUDIOSTICKER SESSION ERROR]', e);
@@ -296,17 +328,18 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
     let pack = config.STICKER_NAME || 'SILENT TECH', author = config.OWNER_NAME || 'SILENT MD';
     if (raw.includes('|')) { const parts = raw.split('|').map((s) => s.trim()); if (parts[0]) pack = parts[0]; if (parts[1]) author = parts[1]; }
     const visNode = ownVis ? msg.message : qm, visInfo = ownVis ? own : quo;
-    const visId = ownVis ? msg.key.id : ctx.stanzaId, visPart = ownVis ? (msg.key.participant || curSender) : (ctx.participant || curSender);
+    const visId = ownVis ? msg.key.id : ctx.stanzaId;
+    const visPart = ownVis ? msg.key.participant : ctx.participant;
     const isVideo = visInfo.kind === 'video', vidSecs = Math.min(AS_MAX, visInfo.seconds || 0);
     const visData = await dl(visNode, visId, visPart);
     if (!visData || !visData.length) throw new Error('Failed to download the photo/video media.');
 
     if (ownVis && quoAud) {
-      const audBuf = await dl(qm, ctx.stanzaId, ctx.participant || curSender);
+      const audBuf = await dl(qm, ctx.stanzaId, ctx.participant);
       if (!audBuf || !audBuf.length) throw new Error('Failed to download the replied audio.');
       const ext = /ogg|opus/i.test(quo.mime) ? 'ogg' : /mp4|m4a|aac/i.test(quo.mime) ? 'm4a' : 'mp3';
       const [stickerBuf, audioMsg] = await Promise.all([asSticker(visData, visInfo.kind, pack, author), asAudio(sock, audBuf, ext, quo.seconds)]);
-      await asSend(sock, from, stickerBuf, isVideo || asIsAnim(stickerBuf), audioMsg);
+      await asSend(sock, chat, stickerBuf, isVideo || asIsAnim(stickerBuf), audioMsg);
       asClear(key); await setReact('✅');
       return;
     }
@@ -314,7 +347,7 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
     if (isVideo) {
       try {
         const [stickerBuf, audioMsg] = await Promise.all([asSticker(visData, 'video', pack, author), asAudio(sock, visData, 'mp4', vidSecs)]);
-        await asSend(sock, from, stickerBuf, true, audioMsg);
+        await asSend(sock, chat, stickerBuf, true, audioMsg);
         asClear(key); await setReact('✅');
         return;
       } catch {}
@@ -325,7 +358,7 @@ async (conn, mek, m, { from, args, q, reply, react, sender, prefix }) => {
     const timer = setTimeout(() => {
       if (asSessions.has(key)) {
         asSessions.delete(key);
-        sock.sendMessage(from, { text: '⏰ *AUDIO STICKER SESSION EXPIRED*\n> _The 60-second waiting period has expired. Please send the photo again._' }, { quoted: msg }).catch(() => {});
+        sock.sendMessage(chat, { text: '⏰ *AUDIO STICKER SESSION EXPIRED*\n> _The 60-second waiting period has expired. Please send the photo again._' }, { quoted: msg }).catch(() => {});
       }
     }, AS_SESS * 1000);
     asSessions.set(key, { stickerBuffer: stickerBuf, isAnimated: animated, packname: pack, author, expiresAt: Date.now() + AS_SESS * 1000, processing: false, timer });
