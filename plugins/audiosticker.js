@@ -1,5 +1,6 @@
 const { downloadMediaMessage, prepareWAMessageMedia, normalizeMessageContent } = require('@whiskeysockets/baileys');
 const { proto } = require('@whiskeysockets/baileys/WAProto');
+const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
 const { execFile } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const os = require('node:os');
@@ -7,13 +8,15 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { cmd } = require('../command');
 
+const FFMPEG_BIN = (ffmpegInstaller && ffmpegInstaller.path) || 'ffmpeg';
+
 if (!globalThis.asSessions) globalThis.asSessions = new Map();
 const asSessions = globalThis.asSessions;
 const AS_MAX = 25, AS_SESS = 60;
 
 function asRun(args) {
   return new Promise((res, rej) => {
-    execFile('ffmpeg', args, (err, stdout, stderr) => {
+    execFile(FFMPEG_BIN, args, (err, stdout, stderr) => {
       if (err) { err.stderr = stderr; return rej(err); }
       res({ stdout, stderr });
     });
@@ -206,7 +209,7 @@ function asDetect(msgObj) {
 
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
+  alias: ["saudio", "audios"],
   react: "🔊",
   desc: "Create an audio sticker or voice note from photo, video, or audio.",
   category: "tools",
