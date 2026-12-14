@@ -262,9 +262,9 @@ function asDetect(msgObj) {
 
 cmd({
   pattern: "audiosticker",
-  alias: ["saudio", "audios"],
+  alias: ["saudio", "tovn", "audio2sticker", "audiotosticker"],
   react: "🔊",
-  desc: "Create an audio sticker or voice note from photo, video, or audio.",
+  desc: "Create an audio sticker or voice note from photo, sticker, video, or audio.",
   category: "tools",
   filename: __filename
 },
@@ -281,7 +281,7 @@ async (conn, mek, m, { from, args, q, reply, react, prefix }) => {
     const dl = async (msgObj, keyId, part) => downloadMediaMessage({ key: { remoteJid: chat, id: keyId, participant: part }, message: msgObj }, 'buffer', {});
 
     const key = chat, sess = asSessions.get(key), raw = String(q || (Array.isArray(args) ? args.join(' ') : args) || '').trim();
-    const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo || msg.message?.videoMessage?.contextInfo || msg.message?.audioMessage?.contextInfo || {};
+    const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo || msg.message?.videoMessage?.contextInfo || msg.message?.stickerMessage?.contextInfo || msg.message?.audioMessage?.contextInfo || {};
     const qm = ctx.quotedMessage, own = asDetect(msg.message), quo = asDetect(qm);
     const ownVis = own.kind === 'video' || own.kind === 'image' || own.kind === 'webp', quoVis = quo.kind === 'video' || quo.kind === 'image' || quo.kind === 'webp';
     const ownAud = own.kind === 'audio', quoAud = quo.kind === 'audio';
@@ -316,7 +316,7 @@ async (conn, mek, m, { from, args, q, reply, react, prefix }) => {
         const rem = Math.max(1, Math.ceil((sess.expiresAt - Date.now()) / 1000));
         return sendTxt('⏳ *SESSION ACTIVE (' + rem + ' SECONDS REMAINING)*\n\nPlease reply to an *MP3 / Voice Note* with *' + curPrefix + 'audiosticker*.\nType *' + curPrefix + 'audiosticker cancel* to cancel.');
       }
-      return sendTxt('✦ *AUDIO STICKER GENERATOR* ✦\n> _Create a sticker that plays sound when tapped._\n\n*PHOTO MODE*\n1. Reply to a *Photo* with *' + curPrefix + 'audiosticker*\n2. Then reply to an *MP3 / Voice Note* (max 25s) with *' + curPrefix + 'audiosticker*\n\n*VIDEO MODE*\nReply to a *Video* with *' + curPrefix + 'audiosticker* — videos over 25s are auto-trimmed to fit.\n\nCustom pack: *' + curPrefix + 'audiosticker PackName|Author*');
+      return sendTxt('✦ *AUDIO STICKER GENERATOR* ✦\n> _Create a sticker that plays sound when tapped._\n\n*PHOTO / STICKER MODE*\n1. Reply to a *Photo* or *Sticker* with *' + curPrefix + 'audiosticker*\n2. Then reply to an *MP3 / Voice Note* (max 25s) with *' + curPrefix + 'audiosticker*\n\n*VIDEO MODE*\nReply to a *Video* with *' + curPrefix + 'audiosticker* — videos over 25s are auto-trimmed to fit.\n\nCustom pack: *' + curPrefix + 'audiosticker PackName|Author*');
     }
 
     if (!ownVis && !quoVis && (ownAud || quoAud)) {
@@ -332,7 +332,7 @@ async (conn, mek, m, { from, args, q, reply, react, prefix }) => {
     const visPart = ownVis ? msg.key.participant : ctx.participant;
     const isVideo = visInfo.kind === 'video', vidSecs = Math.min(AS_MAX, visInfo.seconds || 0);
     const visData = await dl(visNode, visId, visPart);
-    if (!visData || !visData.length) throw new Error('Failed to download the photo/video media.');
+    if (!visData || !visData.length) throw new Error('Failed to download the photo/sticker/video media.');
 
     if (ownVis && quoAud) {
       const audBuf = await dl(qm, ctx.stanzaId, ctx.participant);
@@ -358,7 +358,7 @@ async (conn, mek, m, { from, args, q, reply, react, prefix }) => {
     const timer = setTimeout(() => {
       if (asSessions.has(key)) {
         asSessions.delete(key);
-        sock.sendMessage(chat, { text: '⏰ *AUDIO STICKER SESSION EXPIRED*\n> _The 60-second waiting period has expired. Please send the photo again._' }, { quoted: msg }).catch(() => {});
+        sock.sendMessage(chat, { text: '⏰ *AUDIO STICKER SESSION EXPIRED*\n> _The 60-second waiting period has expired. Please send the photo or sticker again._' }, { quoted: msg }).catch(() => {});
       }
     }, AS_SESS * 1000);
     asSessions.set(key, { stickerBuffer: stickerBuf, isAnimated: animated, packname: pack, author, expiresAt: Date.now() + AS_SESS * 1000, processing: false, timer });
