@@ -683,7 +683,7 @@ cmd({
         let tvInfo =
           `🎬 *Title:* *${tvData.title || selected.title}*\n\n` +
           `⭐ *Rating:* ${tvData.rating}\n` +
-          `🗓️ *Year:* ${selected.year}\n` +
+          `🗓️ *Year:* ${tvData.year}\n` +
           `📂 *Type:* ${selected.type}\n` +
           `⏱️ *Duration:* ${tvData.duration}\n` +
           `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
@@ -734,7 +734,7 @@ cmd({
           let epInfo =
             `🎬 *Title:* *${tvData?.title}*\n\n` +
             `⭐ *Rating:* ${tvData.rating}\n` +
-            `🗓️ *Year:* ${selected.year}\n` +
+            `🗓️ *Year:* ${tvData.year}\n` +
             `📂 *Type:* ${selected.type}\n` +
             `⏱️ *Duration:* ${tvData.duration}\n` +
             `🎭 *Genres:* ${(tvData?.genres || []).join(", ")}\n` +
