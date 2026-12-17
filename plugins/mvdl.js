@@ -1330,7 +1330,7 @@ cmd({
 
     let textList = "🔢 𝑅𝑒𝑝𝑙𝑦 𝐵𝑒𝑙𝑜ｗ 𝑁𝑢𝑚𝑏𝑒𝑟\n━━━━━━━━━━━━━━━━━\n\n";
     movieList.forEach((m) => {
-      textList += `🔸 *${m.number}. ${item.title} (${item.sinhalatitle})*\n`;
+      textList += `🔸 *${m.number}. ${m.title} (${m.sinhalatitle})*\n`;
     });
     textList += "\n💬 *Reply with movie number to view details.*";
 
