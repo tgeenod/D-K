@@ -80,6 +80,40 @@ async (conn, mek, m, { args, reply }) => {
 });
 
 cmd({
+    pattern: "timezone",
+    react: "🕰️",
+    use: ".timezone <country>",
+    filename: __filename,
+}, async (conn, mek, m, { args, reply }) => {
+  try {
+    if (args.length === 0) {
+      return reply("❌ Please provide a country. Example: `.timezone Pakistan`");
+    }
+    
+    const country = args.join(" ");
+    const apiKey = process.env.IPGEO_API_KEY || "d6ca7264dd77441cbee974717ded084d";
+    const url = `https://api.ipgeolocation.io/timezone?apiKey=${apiKey}&country=${encodeURIComponent(country)}`;
+    
+    const response = await axios.get(url);
+    const data = response.data;
+    
+    if (!data || !data.date_time) {
+      return reply("❌ Unable to fetch time for the specified country. Please check your input.");
+    }
+    
+    const message = `🕰️ *Current Time in ${data.country_name}*\n\n` +
+                    `📅 Date & Time: ${data.date_time}\n` +
+                    `⌚ Time Zone: ${data.timezone}`;
+                    
+    reply(message);
+    
+  } catch (error) {
+    console.error("Error fetching time:", error.message);
+    reply("❌ Sorry, I couldn't fetch the time. Please check your input and try again.");
+  }
+});
+
+cmd({
     pattern: "count",
     filename: __filename
 },
@@ -150,44 +184,10 @@ async (conn, mek, m, { args, reply, senderNumber }) => {
 });
 
 cmd({
-  pattern: "timezone",
-  react: "🕰️",
-  use: ".timezone <country>",
-  filename: __filename,
-}, async (conn, mek, m, { args, reply }) => {
-  try {
-    if (args.length === 0) {
-      return reply("❌ Please provide a country. Example: `.timezone Pakistan`");
-    }
-    
-    const country = args.join(" ");
-    const apiKey = process.env.IPGEO_API_KEY || "d6ca7264dd77441cbee974717ded084d";
-    const url = `https://api.ipgeolocation.io/timezone?apiKey=${apiKey}&country=${encodeURIComponent(country)}`;
-    
-    const response = await axios.get(url);
-    const data = response.data;
-    
-    if (!data || !data.date_time) {
-      return reply("❌ Unable to fetch time for the specified country. Please check your input.");
-    }
-    
-    const message = `🕰️ *Current Time in ${data.country_name}*\n\n` +
-                    `📅 Date & Time: ${data.date_time}\n` +
-                    `⌚ Time Zone: ${data.timezone}`;
-                    
-    reply(message);
-    
-  } catch (error) {
-    console.error("Error fetching time:", error.message);
-    reply("❌ Sorry, I couldn't fetch the time. Please check your input and try again.");
-  }
-});
-
-cmd({
-  pattern: "sss",
-  react: "💫",
-  use: ".sss <url>",
-  filename: __filename,
+    pattern: "sss",
+    react: "💫",
+    use: ".sss <url>",
+    filename: __filename,
 }, async (conn, mek, msg, { from, args, reply }) => {
   try {
     const url = args[0];
@@ -223,9 +223,9 @@ cmd({
 });
 
 cmd({
-  pattern: "gpass",
-  react: '🔐',
-  filename: __filename
+    pattern: "gpass",
+    react: '🔐',
+    filename: __filename
 }, async (conn, m, store, {
   from,
   quoted,
