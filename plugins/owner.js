@@ -15,6 +15,7 @@ const OWNER_PATH = path.join(__dirname, "../lib/sudo.json");
 const { S_WHATSAPP_NET } = require('@whiskeysockets/baileys');
 const { setCommitHash, getCommitHash } = require('../lib/updateDB');
 const { getBuffer, getGroupAdmins, getRandom, h2k, isUrl, Json, sleep, fetchJson, runtime } = require('../lib/functions');
+const { isButtonOn, setButton } = require('../lib/buttonmode');
 const SAFETY = {
   MAX_JIDS: 50,
   BASE_DELAY: 2000,
@@ -78,6 +79,23 @@ const linkPatterns = [
   /https?:\/\/(?:www\.)?dailymotion\.com\/\S+/gi,
   /https?:\/\/(?:www\.)?medium\.com\/\S+/gi
 ];
+
+cmd({
+    pattern: "button",
+    alias: ["buttons", "buttonmode"],
+    desc: "Turn button replies on or off",
+    category: "owner",
+    react: "🔘",
+    filename: __filename
+}, async (conn, mek, m, { args, isCreator, reply }) => {
+    if (!isCreator) return reply("*📛 Only the owner can use this command!*");
+    const arg = (args[0] || '').toLowerCase();
+    if (arg !== 'on' && arg !== 'off') {
+        return reply(`🔘 Button mode: *${isButtonOn() ? 'ON' : 'OFF'}*\n\nUsage: .button on / .button off`);
+    }
+    setButton(arg === 'on');
+    return reply(arg === 'on' ? "✅ Button mode *ON*. Button replies will work." : "✅ Button mode *OFF*. Number replies will work.");
+});
 
 cmd({
     on: "body"
