@@ -23,6 +23,7 @@ const stickerConverter = require('../lib/sticker-converter');
 const { fetchGif, fetchImage, gifToSticker } = require('../lib/sticker-utils');
 const { Sticker, createSticker, StickerTypes } = require('wa-sticker-formatter');
 const { getBuffer, getGroupAdmins, getRandom, h2k, isUrl, Json, runtime, sleep } = require('../lib/functions');
+
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -30,49 +31,6 @@ function formatBytes(bytes) {
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
-function formatBytes(bytes) {
-  if (bytes === 0) return "0 Bytes";
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-}
-
-cmd({
-    pattern: "urlencode",
-    filename: __filename,
-}, 
-async (conn, mek, m, { args, reply }) => {
-    try {
-        if (!args.length) return reply("❌ Please provide the text to encode into URL encoding.");
-
-        const textToEncode = args.join(" ");
-        const encodedText = encodeURIComponent(textToEncode);
-
-        reply(`🔑 *Encoded URL Text:* \n${encodedText}`);
-    } catch (e) {
-        console.error("Error in .urlencode command:", e);
-        reply("❌ An error occurred while encoding the text.");
-    }
-});
-
-cmd({
-    pattern: "urldecode",
-    filename: __filename,
-}, 
-async (conn, mek, m, { args, reply }) => {
-    try {
-        if (!args.length) return reply("❌ Please provide the URL encoded text to decode.");
-
-        const encodedText = args.join(" ");
-        const decodedText = decodeURIComponent(encodedText);
-
-        reply(`🔓 *Decoded Text:* \n${decodedText}`);
-    } catch (e) {
-        console.error("Error in .urldecode command:", e);
-        reply("❌ An error occurred while decoding the URL encoded text.");
-    }
-});
 
 cmd({
     pattern: "attp",
@@ -131,23 +89,40 @@ async (conn, mek, m, { args, reply }) => {
 });
 
 cmd({
-    pattern: "tts",
-    react: "👧",
-    filename: __filename
-},
-async(conn, mek, m,{from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply}) => {
-try{
-if(!q) return reply("Need some text.")
-    const url = googleTTS.getAudioUrl(q, {
-  lang: 'hi-IN',
-  slow: false,
-  host: 'https://translate.google.com',
-})
-await conn.sendMessage(from, { audio: { url: url }, mimetype: 'audio/mpeg', ptt: false }, { quoted: mek })
-    }catch(a){
-reply(`${a}`)
-}
-})
+    pattern: "urldecode",
+    filename: __filename,
+}, 
+async (conn, mek, m, { args, reply }) => {
+    try {
+        if (!args.length) return reply("❌ Please provide the URL encoded text to decode.");
+
+        const encodedText = args.join(" ");
+        const decodedText = decodeURIComponent(encodedText);
+
+        reply(`🔓 *Decoded Text:* \n${decodedText}`);
+    } catch (e) {
+        console.error("Error in .urldecode command:", e);
+        reply("❌ An error occurred while decoding the URL encoded text.");
+    }
+});
+
+cmd({
+    pattern: "urlencode",
+    filename: __filename,
+}, 
+async (conn, mek, m, { args, reply }) => {
+    try {
+        if (!args.length) return reply("❌ Please provide the text to encode into URL encoding.");
+
+        const textToEncode = args.join(" ");
+        const encodedText = encodeURIComponent(textToEncode);
+
+        reply(`🔑 *Encoded URL Text:* \n${encodedText}`);
+    } catch (e) {
+        console.error("Error in .urlencode command:", e);
+        reply("❌ An error occurred while encoding the text.");
+    }
+});
 
 cmd({
     pattern: "dbinary",
@@ -211,30 +186,23 @@ async (conn, mek, m, { reply }) => {
 });
 
 cmd({
-  pattern: "readmore",
-  alias: ["rm", "rmore", "readm"],
-  use: ".readmore <text>",
-  react: "📝",
-  filename: __filename
-}, async (conn, m, store, { args } = {}) => {
-  try {
-    const inputText = args?.length ? args.join(" ") : "No text provided.";
-    const readMore = String.fromCharCode(8206).repeat(4000);
-    const message = `${inputText}${readMore}`;
-
-    const chatId = m?.from || m?.key?.remoteJid;
-    if (!chatId) throw new Error("Chat ID not found in message object.");
-
-    await conn.sendMessage(chatId, { text: message, quoted: m });
-  } catch (error) {
-    console.error("❌ Error in readmore command:", error);
-    if (m?.reply) {
-      m.reply("❌ An error occurred: " + error.message);
-    } else if (m?.from) {
-      await conn.sendMessage(m.from, { text: "❌ An error occurred: " + error.message });
-    }
-  }
-});
+    pattern: "tts",
+    react: "👧",
+    filename: __filename
+},
+async(conn, mek, m,{from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply}) => {
+try{
+if(!q) return reply("Need some text.")
+    const url = googleTTS.getAudioUrl(q, {
+  lang: 'hi-IN',
+  slow: false,
+  host: 'https://translate.google.com',
+})
+await conn.sendMessage(from, { audio: { url: url }, mimetype: 'audio/mpeg', ptt: false }, { quoted: mek })
+    }catch(a){
+reply(`${a}`)
+}
+})
 
 cmd({
     pattern: "tiny",
@@ -263,6 +231,32 @@ async (conn, mek, m, { from, quoted, isOwner, isAdmins, reply, args }) => {
         console.error("Error shortening URL:", e);
         return reply("An error occurred while shortening the URL. Please try again.");
     }
+});
+
+cmd({
+  pattern: "readmore",
+  alias: ["rm", "rmore", "readm"],
+  use: ".readmore <text>",
+  react: "📝",
+  filename: __filename
+}, async (conn, m, store, { args } = {}) => {
+  try {
+    const inputText = args?.length ? args.join(" ") : "No text provided.";
+    const readMore = String.fromCharCode(8206).repeat(4000);
+    const message = `${inputText}${readMore}`;
+
+    const chatId = m?.from || m?.key?.remoteJid;
+    if (!chatId) throw new Error("Chat ID not found in message object.");
+
+    await conn.sendMessage(chatId, { text: message, quoted: m });
+  } catch (error) {
+    console.error("❌ Error in readmore command:", error);
+    if (m?.reply) {
+      m.reply("❌ An error occurred: " + error.message);
+    } else if (m?.from) {
+      await conn.sendMessage(m.from, { text: "❌ An error occurred: " + error.message });
+    }
+  }
 });
 
 cmd({
@@ -298,37 +292,6 @@ async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sen
     console.error(error);
     reply(`Error: ${error.message}`);
   }
-});
-
-cmd({
-    pattern: "fetch",
-    alias: ["api"],
-    react: "🌐",
-    filename: __filename
-},
-async (conn, mek, m, { from, quoted, body, args, reply }) => {
-    try {
-        const q = args.join(' ').trim();
-        if (!q) return reply('❌ Please provide a valid URL or query.');
-
-        if (!/^https?:\/\//.test(q)) return reply('❌ URL must start with http:// or https://.');
-
-        const data = await fetchJson(q);
-        const content = JSON.stringify(data, null, 2);
-
-        await conn.sendMessage(from, {
-            text: `🔍 *Fetched Data*:\n\`\`\`${content.slice(0, 2048)}\`\`\``,
-            contextInfo: {
-                mentionedJid: [m.sender],
-                forwardingScore: 999,
-                isForwarded: true,
-                forwardingSourceMessage: 'Your Data Request',
-            }
-        }, { quoted: mek });
-    } catch (e) {
-        console.error("Error in fetch command:", e);
-        reply(`❌ An error occurred:\n${e.message}`);
-    }
 });
 
 cmd(
@@ -392,6 +355,37 @@ cmd(
         }
     }
 );
+
+cmd({
+    pattern: "fetch",
+    alias: ["api"],
+    react: "🌐",
+    filename: __filename
+},
+async (conn, mek, m, { from, quoted, body, args, reply }) => {
+    try {
+        const q = args.join(' ').trim();
+        if (!q) return reply('❌ Please provide a valid URL or query.');
+
+        if (!/^https?:\/\//.test(q)) return reply('❌ URL must start with http:// or https://.');
+
+        const data = await fetchJson(q);
+        const content = JSON.stringify(data, null, 2);
+
+        await conn.sendMessage(from, {
+            text: `🔍 *Fetched Data*:\n\`\`\`${content.slice(0, 2048)}\`\`\``,
+            contextInfo: {
+                mentionedJid: [m.sender],
+                forwardingScore: 999,
+                isForwarded: true,
+                forwardingSourceMessage: 'Your Data Request',
+            }
+        }, { quoted: mek });
+    } catch (e) {
+        console.error("Error in fetch command:", e);
+        reply(`❌ An error occurred:\n${e.message}`);
+    }
+});
 
 cmd({
     pattern: "trt",
@@ -465,6 +459,43 @@ async (conn, mek, m, { args, reply }) => {
   }
 });
 
+cmd({
+    pattern: "topdf",
+    alias: ["pdf","topdf"],use: '.topdf',
+    react: "📄",
+    filename: __filename
+},
+async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
+    try {
+        if (!q) return reply("Please provide the text you want to convert to PDF. *Eg* `.topdf` *English Language*");
+
+        const doc = new PDFDocument();
+        let buffers = [];
+        doc.on('data', buffers.push.bind(buffers));
+        doc.on('end', async () => {
+            const pdfData = Buffer.concat(buffers);
+
+            await conn.sendMessage(from, {
+                document: pdfData,
+                mimetype: 'application/pdf',
+                fileName: '𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳.pdf',
+                caption: `
+*📄 PDF created successully!*
+
+> © Created By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 ☣️`
+            }, { quoted: mek });
+        });
+
+        doc.text(q);
+
+        doc.end();
+
+    } catch (e) {
+        console.error(e);
+        reply(`Error: ${e.message}`);
+    }
+});
+
 cmd(
   {
     pattern: 'vsticker',
@@ -503,43 +534,6 @@ cmd(
     }
   }
 );
-
-cmd({
-    pattern: "topdf",
-    alias: ["pdf","topdf"],use: '.topdf',
-    react: "📄",
-    filename: __filename
-},
-async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
-    try {
-        if (!q) return reply("Please provide the text you want to convert to PDF. *Eg* `.topdf` *English Language*");
-
-        const doc = new PDFDocument();
-        let buffers = [];
-        doc.on('data', buffers.push.bind(buffers));
-        doc.on('end', async () => {
-            const pdfData = Buffer.concat(buffers);
-
-            await conn.sendMessage(from, {
-                document: pdfData,
-                mimetype: 'application/pdf',
-                fileName: '𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳.pdf',
-                caption: `
-*📄 PDF created successully!*
-
-> © Created By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 ☣️`
-            }, { quoted: mek });
-        });
-
-        doc.text(q);
-
-        doc.end();
-
-    } catch (e) {
-        console.error(e);
-        reply(`Error: ${e.message}`);
-    }
-});
 
 cmd({
   pattern: "tts2",
