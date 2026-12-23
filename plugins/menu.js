@@ -157,7 +157,7 @@ cmd({
     try {
         if (!q) return reply("❗ කරුණාකර සෙවිය යුතු ෆිල්ම් එකේ නම ලබා දෙන්න.");
 
-        const posterUrl = "https://files.catbox.moe/ajfxoo.jpg";
+        const posterUrl = "https://raw.githubusercontent.com/tgeenod/Test-api/refs/heads/main/main/images.jpg";
 
         let menu = `
 🎬 𝐀𝐋𝐋 𝐂𝐈𝐍𝐄𝐌𝐀 𝐒𝐄𝐀𝐑𝐂𝐇 🎬
