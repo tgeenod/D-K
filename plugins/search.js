@@ -100,128 +100,6 @@ cmd({
 });
 
 cmd({
-  pattern: "wikipedia",
-  alias: ["wiki"],
-  react: "📖",
-  filename: __filename
-}, async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, reply }) => {
-  try {
-    if (!q) {
-      return reply("Please provide a search query for Wikipedia.");
-    }
-
-    await reply("Searching Wikipedia...");
-
-    const response = await fetchJson(`https://api.siputzx.my.id/api/s/wikipedia?query=${encodeURIComponent(q)}`);
-
-    if (!response.status || !response.data) {
-      return reply("No results found for your query.");
-    }
-
-    const { wiki, thumb } = response.data;
-
-    const translated = await translate(wiki, { to: "en" });
-
-    let message = `📖 *Wikipedia Result*\n\n📝 *Query:* ${q}\n\n${translated.text}`;
-
-    if (thumb) {
-      await conn.sendMessage(m.chat, {
-        image: { url: thumb },
-        caption: message
-      });
-    } else {
-      await reply(message);
-    }
-
-  } catch (error) {
-    console.error(error);
-    reply("An error occurred: " + error.message);
-  }
-});
-
-cmd({
-    pattern: "news2",
-    react: "📰",
-    filename: __filename
-},
-async (conn, mek, m, { from, reply }) => {
-    try {
-        const apiKey="0f2c43ab11324578a7b1709651736382";
-        const response = await axios.get(`https://newsapi.org/v2/top-headlines?country=us&apiKey=${apiKey}`);
-        const articles = response.data.articles;
-
-        if (!articles.length) return reply("No news articles found.");
-
-        for (let i = 0; i < Math.min(articles.length, 5); i++) {
-            const article = articles[i];
-            let message = `
-📰 *${article.title}*
-
-⚠️ _${article.description}_
-
-🔗 _${article.url}_
-
-  ©ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳
-            `;
-
-            console.log('Article URL:', article.urlToImage);
-
-            if (article.urlToImage) {
-                await conn.sendMessage(from, { image: { url: article.urlToImage }, caption: message });
-            } else {
-                await conn.sendMessage(from, { text: message });
-            }
-        };
-    } catch (e) {
-        console.error("Error fetching news:", e);
-        reply("Could not fetch news. Please try again later.");
-    }
-});
-
-cmd({
-    pattern: "news",
-    react: "📰",
-    filename: __filename
-},
-async (conn, mek, m, { from, reply }) => {
-    try {
-        const response = await axios.get("https://tharuzz-news-api.vercel.app/api/news/derana");
-        const articles = response.data.datas;
-
-        if (!articles || !articles.length) return reply("❌ No news articles found.");
-
-        const headerImage = "https://files.catbox.moe/8xi7k1.jpg";
-
-        let newsMessage = `📰 *Ada Derana – Latest Headlines*\n\n`;
-
-        for (let i = 0; i < Math.min(articles.length, 20); i++) {
-            const a = articles[i];
-            newsMessage += `
-━━━━━━━━━━━━━━━━━
-🗞️ *${i + 1}. ${a.title || "No Title"}*
-
-📝 _${a.description || "No Description"}_
-
-🔗 _${a.link || "No URL"}_
-━━━━━━━━━━━━━━━━━\n`;
-        }
-
-        newsMessage += `
-© ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳  
-🌐 Source: Ada Derana`;
-
-        await conn.sendMessage(from, {
-            image: { url: headerImage },
-            caption: newsMessage
-        });
-
-    } catch (e) {
-        console.error("Error fetching news:", e);
-        reply("⚠️ Could not fetch Derana news. Please try again later.");
-    }
-});
-
-cmd({
     pattern: "vcc",
     react: "💳",
     filename: __filename,
@@ -285,44 +163,73 @@ cmd({
 });
 
 cmd({
-  pattern: "ytstalk2",
-  alias: ["ytinfo2"],
-  react: "🔍",
+    pattern: "githubstalk",
+    react: "🖥️",
+    filename: __filename
+},
+async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
+    try {
+        const username = args[0];
+        if (!username) {
+            return reply("Please provide a GitHub username.");
+        }
+        const apiUrl = `https://api.github.com/users/${username}`;
+        const response = await axios.get(apiUrl);
+        const data = response.data;
+
+        let userInfo = `👤 *Username*: ${data.name || data.login}
+🔗 *Github Url*:(${data.html_url})
+📝 *Bio*: ${data.bio || 'Not available'}
+🏙️ *Location*: ${data.location || 'Unknown'}
+📊 *Public Repos*: ${data.public_repos}
+👥 *Followers*: ${data.followers} | Following: ${data.following}
+📅 *Created At*: ${new Date(data.created_at).toDateString()}
+🔭 *Public Gists*: ${data.public_gists}
+> © ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`;
+          const sentMsg = await conn.sendMessage(from,{image:{url: data.avatar_url },caption: userInfo },{quoted:mek })
+    } catch (e) {
+        console.log(e);
+        reply(`error: ${e.response ? e.response.data.message : e.message}`);
+    }
+});
+
+cmd({
+  pattern: "wikipedia",
+  alias: ["wiki"],
+  react: "📖",
   filename: __filename
-}, async (conn, m, store, { from, quoted, q, reply }) => {
+}, async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, reply }) => {
   try {
     if (!q) {
-      return reply("❌ Please provide a valid YouTube channel username or ID.");
+      return reply("Please provide a search query for Wikipedia.");
     }
 
-    await conn.sendMessage(from, {
-      react: { text: "⏳", key: m.key }
-    });
+    await reply("Searching Wikipedia...");
 
-    const apiUrl = `https://delirius-apiofc.vercel.app/tools/ytstalk?channel=${encodeURIComponent(q)}`;
-    const { data } = await axios.get(apiUrl);
+    const response = await fetchJson(`https://api.siputzx.my.id/api/s/wikipedia?query=${encodeURIComponent(q)}`);
 
-    if (!data || !data.status || !data.data) {
-      return reply("⚠️ Failed to fetch YouTube channel details. Ensure the username or ID is correct.");
+    if (!response.status || !response.data) {
+      return reply("No results found for your query.");
     }
 
-    const yt = data.data;
-    const caption = `╭━━━〔 *YOUTUBE STALKER* 〕━━━⊷\n`
-      + `┃👤 *Username:* ${yt.username}\n`
-      + `┃📊 *Subscribers:* ${yt.subscriber_count}\n`
-      + `┃🎥 *Videos:* ${yt.video_count}\n`
-      + `┃🔗 *Channel Link:* (${yt.channel})\n`
-      + `╰━━━⪼\n\n`
-      + `🔹 *Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+    const { wiki, thumb } = response.data;
 
-    await conn.sendMessage(from, {
-      image: { url: yt.avatar },
-      caption: caption
-    }, { quoted: m });
+    const translated = await translate(wiki, { to: "en" });
+
+    let message = `📖 *Wikipedia Result*\n\n📝 *Query:* ${q}\n\n${translated.text}`;
+
+    if (thumb) {
+      await conn.sendMessage(m.chat, {
+        image: { url: thumb },
+        caption: message
+      });
+    } else {
+      await reply(message);
+    }
 
   } catch (error) {
-    console.error("Error:", error);
-    reply("❌ An error occurred while processing your request. Please try again.");
+    console.error(error);
+    reply("An error occurred: " + error.message);
   }
 });
 
@@ -406,33 +313,78 @@ cmd({
 });
 
 cmd({
-    pattern: "githubstalk",
-    react: "🖥️",
+    pattern: "news2",
+    react: "📰",
     filename: __filename
 },
-async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
+async (conn, mek, m, { from, reply }) => {
     try {
-        const username = args[0];
-        if (!username) {
-            return reply("Please provide a GitHub username.");
-        }
-        const apiUrl = `https://api.github.com/users/${username}`;
-        const response = await axios.get(apiUrl);
-        const data = response.data;
+        const apiKey="0f2c43ab11324578a7b1709651736382";
+        const response = await axios.get(`https://newsapi.org/v2/top-headlines?country=us&apiKey=${apiKey}`);
+        const articles = response.data.articles;
 
-        let userInfo = `👤 *Username*: ${data.name || data.login}
-🔗 *Github Url*:(${data.html_url})
-📝 *Bio*: ${data.bio || 'Not available'}
-🏙️ *Location*: ${data.location || 'Unknown'}
-📊 *Public Repos*: ${data.public_repos}
-👥 *Followers*: ${data.followers} | Following: ${data.following}
-📅 *Created At*: ${new Date(data.created_at).toDateString()}
-🔭 *Public Gists*: ${data.public_gists}
-> © ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`;
-          const sentMsg = await conn.sendMessage(from,{image:{url: data.avatar_url },caption: userInfo },{quoted:mek })
+        if (!articles.length) return reply("No news articles found.");
+
+        for (let i = 0; i < Math.min(articles.length, 5); i++) {
+            const article = articles[i];
+            let message = `
+📰 *${article.title}*
+
+⚠️ _${article.description}_
+
+🔗 _${article.url}_
+
+  ©ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳
+            `;
+
+            console.log('Article URL:', article.urlToImage);
+
+            if (article.urlToImage) {
+                await conn.sendMessage(from, { image: { url: article.urlToImage }, caption: message });
+            } else {
+                await conn.sendMessage(from, { text: message });
+            }
+        };
+    } catch (e) {
+        console.error("Error fetching news:", e);
+        reply("Could not fetch news. Please try again later.");
+    }
+});
+
+cmd({
+    pattern: "weather",
+    react: "🌤",
+    filename: __filename
+},
+async (conn, mek, m, { from, q, reply }) => {
+    try {
+        if (!q) return reply("❗ Please provide a city name. Usage: .weather [city name]");
+        const apiKey = '2d61a72574c11c4f36173b627f8cb177'; 
+        const city = q;
+        const url = `http://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+        const response = await axios.get(url);
+        const data = response.data;
+        const weather = `
+> 🌍 *Weather Information for ${data.name}, ${data.sys.country}* 🌍
+> 🌡️ *Temperature*: ${data.main.temp}°C
+> 🌡️ *Feels Like*: ${data.main.feels_like}°C
+> 🌡️ *Min Temp*: ${data.main.temp_min}°C
+> 🌡️ *Max Temp*: ${data.main.temp_max}°C
+> 💧 *Humidity*: ${data.main.humidity}%
+> ☁️ *Weather*: ${data.weather[0].main}
+> 🌫️ *Description*: ${data.weather[0].description}
+> 💨 *Wind Speed*: ${data.wind.speed} m/s
+> 🔽 *Pressure*: ${data.main.pressure} hPa
+
+> *© Powdered By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*
+`;
+        return reply(weather);
     } catch (e) {
         console.log(e);
-        reply(`error: ${e.response ? e.response.data.message : e.message}`);
+        if (e.response && e.response.status === 404) {
+            return reply("🚫 City not found. Please check the spelling and try again.");
+        }
+        return reply("⚠️ An error occurred while fetching the weather information. Please try again later.");
     }
 });
 
@@ -479,39 +431,131 @@ async (conn, mek, m, { from, reply, args }) => {
 });
 
 cmd({
-    pattern: "weather",
-    react: "🌤",
+  pattern: "ytstalk2",
+  alias: ["ytinfo2"],
+  react: "🔍",
+  filename: __filename
+}, async (conn, m, store, { from, quoted, q, reply }) => {
+  try {
+    if (!q) {
+      return reply("❌ Please provide a valid YouTube channel username or ID.");
+    }
+
+    await conn.sendMessage(from, {
+      react: { text: "⏳", key: m.key }
+    });
+
+    const apiUrl = `https://delirius-apiofc.vercel.app/tools/ytstalk?channel=${encodeURIComponent(q)}`;
+    const { data } = await axios.get(apiUrl);
+
+    if (!data || !data.status || !data.data) {
+      return reply("⚠️ Failed to fetch YouTube channel details. Ensure the username or ID is correct.");
+    }
+
+    const yt = data.data;
+    const caption = `╭━━━〔 *YOUTUBE STALKER* 〕━━━⊷\n`
+      + `┃👤 *Username:* ${yt.username}\n`
+      + `┃📊 *Subscribers:* ${yt.subscriber_count}\n`
+      + `┃🎥 *Videos:* ${yt.video_count}\n`
+      + `┃🔗 *Channel Link:* (${yt.channel})\n`
+      + `╰━━━⪼\n\n`
+      + `🔹 *Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+
+    await conn.sendMessage(from, {
+      image: { url: yt.avatar },
+      caption: caption
+    }, { quoted: m });
+
+  } catch (error) {
+    console.error("Error:", error);
+    reply("❌ An error occurred while processing your request. Please try again.");
+  }
+});
+
+cmd({
+    pattern: "news",
+    react: "📰",
+    filename: __filename
+},
+async (conn, mek, m, { from, reply }) => {
+    try {
+        const response = await axios.get("https://tharuzz-news-api.vercel.app/api/news/derana");
+        const articles = response.data.datas;
+
+        if (!articles || !articles.length) return reply("❌ No news articles found.");
+
+        const headerImage = "https://files.catbox.moe/8xi7k1.jpg";
+
+        let newsMessage = `📰 *Ada Derana – Latest Headlines*\n\n`;
+
+        for (let i = 0; i < Math.min(articles.length, 20); i++) {
+            const a = articles[i];
+            newsMessage += `
+━━━━━━━━━━━━━━━━━
+🗞️ *${i + 1}. ${a.title || "No Title"}*
+
+📝 _${a.description || "No Description"}_
+
+🔗 _${a.link || "No URL"}_
+━━━━━━━━━━━━━━━━━\n`;
+        }
+
+        newsMessage += `
+© ᴘᴏᴡᴇʀᴇᴅ ʙʏ 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳  
+🌐 Source: Ada Derana`;
+
+        await conn.sendMessage(from, {
+            image: { url: headerImage },
+            caption: newsMessage
+        });
+
+    } catch (e) {
+        console.error("Error fetching news:", e);
+        reply("⚠️ Could not fetch Derana news. Please try again later.");
+    }
+});
+
+cmd({
+    pattern: "define",
+    react: "🔍",
     filename: __filename
 },
 async (conn, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply("❗ Please provide a city name. Usage: .weather [city name]");
-        const apiKey = '2d61a72574c11c4f36173b627f8cb177'; 
-        const city = q;
-        const url = `http://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
-        const response = await axios.get(url);
-        const data = response.data;
-        const weather = `
-> 🌍 *Weather Information for ${data.name}, ${data.sys.country}* 🌍
-> 🌡️ *Temperature*: ${data.main.temp}°C
-> 🌡️ *Feels Like*: ${data.main.feels_like}°C
-> 🌡️ *Min Temp*: ${data.main.temp_min}°C
-> 🌡️ *Max Temp*: ${data.main.temp_max}°C
-> 💧 *Humidity*: ${data.main.humidity}%
-> ☁️ *Weather*: ${data.weather[0].main}
-> 🌫️ *Description*: ${data.weather[0].description}
-> 💨 *Wind Speed*: ${data.wind.speed} m/s
-> 🔽 *Pressure*: ${data.main.pressure} hPa
+        if (!q) return reply("Please provide a word to define.\n\n📌 *Usage:* .define [word]");
 
-> *© Powdered By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*
-`;
-        return reply(weather);
-    } catch (e) {
-        console.log(e);
-        if (e.response && e.response.status === 404) {
-            return reply("🚫 City not found. Please check the spelling and try again.");
+        const word = q.trim();
+        const url = `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`;
+
+        const response = await axios.get(url);
+        const definitionData = response.data[0];
+
+        const definition = definitionData.meanings[0].definitions[0].definition;
+        const example = definitionData.meanings[0].definitions[0].example || '❌ No example available';
+        const synonyms = definitionData.meanings[0].definitions[0].synonyms.join(', ') || '❌ No synonyms available';
+        const phonetics = definitionData.phonetics[0]?.text || '🔇 No phonetics available';
+        const audio = definitionData.phonetics[0]?.audio || null;
+
+        const wordInfo = `
+📖 *Word*: *${definitionData.word}*  
+🗣️ *Pronunciation*: _${phonetics}_  
+📚 *Definition*: ${definition}  
+✍️ *Example*: ${example}  
+📝 *Synonyms*: ${synonyms}  
+
+🔗 *Powered By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+
+        if (audio) {
+            await conn.sendMessage(from, { audio: { url: audio }, mimetype: 'audio/mpeg' }, { quoted: mek });
         }
-        return reply("⚠️ An error occurred while fetching the weather information. Please try again later.");
+
+        return reply(wordInfo);
+    } catch (e) {
+        console.error("❌ Error:", e);
+        if (e.response && e.response.status === 404) {
+            return reply("🚫 *Word not found.* Please check the spelling and try again.");
+        }
+        return reply("⚠️ An error occurred while fetching the definition. Please try again later.");
     }
 });
 
@@ -604,6 +648,148 @@ async (conn, mek, m, { args, reply }) => {
 });
 
 cmd({
+    pattern: "getname",
+    alias: ["getnumber"],
+    react: "🔎",
+    filename: __filename
+},
+async (conn, mek, m, { reply, q }) => {
+    try {
+        if (!q) return reply("❌ Please provide a phone number.\n👉 Example: /getname +94771825xxx");
+
+        const num = q.replace(/[\s()-]/g, "");
+
+        if (numberCache[num]) return reply(numberCache[num]);
+
+        let contactName = num;
+        try {
+            const contact = await conn.onWhatsApp(num);
+            if (contact && contact.length > 0 && contact[0].exists) {
+                contactName = contact[0].notify || num;
+            }
+        } catch { }
+
+        const apiKey = "5fae6e0f3e530c6e638b6b924c6fddd3";
+        const url = `http://apilayer.net/api/validate?access_key=${apiKey}&number=${encodeURIComponent(num)}`;
+        const res = await axios.get(url);
+        const data = res.data;
+
+        let msg = `🛑 *Phone Lookup Result* ✅\n\n`;
+        msg += `👤 Name: ${contactName}\n`;
+        msg += `📞 Number: ${num}\n`;
+        msg += `✅ Valid: ${data.valid ? "Yes" : "No"}\n`;
+        msg += `🌍 Country: ${data.country_name || "Unknown"} (${data.country_code || "-"})\n`;
+        msg += `📍 Location: ${data.location || "Unknown"}\n`;
+        msg += `📡 Carrier: ${data.carrier || "Unknown"}\n`;
+        msg += `📱 Line Type: ${data.line_type || "Unknown"}\n`;
+
+        numberCache[num] = msg;
+
+        reply(msg);
+
+    } catch (e) {
+        console.error("Error in getname:", e);
+        reply("❌ Failed to fetch number details. Please check your API or try again.");
+    }
+});
+
+cmd({
+    pattern: "app",
+    react: '📲',
+    filename: __filename
+},
+async (conn, mek, m, { from, q, reply }) => {
+    try {
+        if (!q) return reply("❌ Please provide an app name to search.");
+
+        await conn.sendMessage(from, { react: { text: '⏳', key: m.key } });
+
+        const apiUrl = `https://api.deline.web.id/search/playstore?q=${encodeURIComponent(q)}`;
+        const response = await axios.get(apiUrl);
+
+        if (!response.data || !response.data.result || response.data.result.length === 0) {
+            await conn.sendMessage(from, { react: { text: '❌', key: m.key } });
+            return reply("❌ No results found for that app name.");
+        }
+
+        const apps = response.data.result.slice(0, 5);
+
+        let finalMessage = `📲 *PLAY STORE SEARCH RESULTS*\n\n`;
+
+        apps.forEach((app, index) => {
+            finalMessage += `🔸 *${index + 1}. ${app.nama}*\n`;
+            finalMessage += `• 👨‍💻 *Dev:* ${app.developer}\n`;
+            finalMessage += `• ⭐ *Rating:* ${app.rate2 || 'N/A'}\n`;
+            finalMessage += `• 🔗 *Link:* ${app.link}\n\n`;
+            finalMessage += `─────────────────\n\n`;
+        });
+
+        finalMessage += `*Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+
+        await conn.sendMessage(
+            from,
+            { text: finalMessage },
+            { quoted: mek }
+        );
+
+        await conn.sendMessage(from, { react: { text: '✅', key: m.key } });
+
+    } catch (error) {
+        console.error("Play Store Error:", error);
+        await conn.sendMessage(from, { react: { text: '❌', key: m.key } });
+        reply("❌ Error fetching Play Store results. Please try again later.");
+    }
+});
+
+cmd({
+  pattern: "xstalk",
+  alias: ["twitterstalk", "twtstalk"],
+  react: "🔍",
+  filename: __filename
+}, async (conn, m, store, { from, quoted, q, reply }) => {
+  try {
+    if (!q) {
+      return reply("❌ Please provide a valid Twitter/X username.");
+    }
+
+    await conn.sendMessage(from, {
+      react: { text: "⏳", key: m.key }
+    });
+
+    const apiUrl = `https://delirius-apiofc.vercel.app/tools/xstalk?username=${encodeURIComponent(q)}`;
+    const { data } = await axios.get(apiUrl);
+
+    if (!data || !data.status || !data.data) {
+      return reply("⚠️ Failed to fetch Twitter/X user details. Ensure the username is correct.");
+    }
+
+    const user = data.data;
+    const verifiedBadge = user.verified ? "✅" : "❌";
+
+    const caption = `╭━━━〔 *TWITTER/X STALKER* 〕━━━⊷\n`
+      + `┃👤 *Name:* ${user.name}\n`
+      + `┃🔹 *Username:* @${user.username}\n`
+      + `┃✔️ *Verified:* ${verifiedBadge}\n`
+      + `┃👥 *Followers:* ${user.followers_count}\n`
+      + `┃👤 *Following:* ${user.following_count}\n`
+      + `┃📝 *Tweets:* ${user.tweets_count}\n`
+      + `┃📅 *Joined:* ${user.created}\n`
+      + `┃🔗 *Profile:* [Click Here](${user.url})\n`
+      + `╰━━━⪼\n\n`
+      + `🔹 *Powered BY 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+
+    await conn.sendMessage(from, {
+      image: { url: user.avatar },
+      caption: caption
+    }, { quoted: m });
+
+  } catch (error) {
+    console.error("Error:", error);
+    reply("❌ An error occurred while processing your request. Please try again.");
+  }
+});
+
+cmd({
   pattern: "cid",
   react: "📡",
   filename: __filename
@@ -652,50 +838,108 @@ cmd({
 });
 
 cmd({
-  pattern: "xstalk",
-  alias: ["twitterstalk", "twtstalk"],
-  react: "🔍",
+  pattern: "tiktokstalk",
+  alias: ["tstalk", "ttstalk"],
+  react: "📱",
   filename: __filename
-}, async (conn, m, store, { from, quoted, q, reply }) => {
+}, async (conn, m, store, { from, args, q, reply }) => {
   try {
     if (!q) {
-      return reply("❌ Please provide a valid Twitter/X username.");
+      return reply("❎ Please provide a TikTok username.\n\n*Example:* .tiktokstalk mrbeast");
     }
 
-    await conn.sendMessage(from, {
-      react: { text: "⏳", key: m.key }
-    });
-
-    const apiUrl = `https://delirius-apiofc.vercel.app/tools/xstalk?username=${encodeURIComponent(q)}`;
+    const apiUrl = `https://api.siputzx.my.id/api/stalk/tiktok?username=${encodeURIComponent(q)}`;
     const { data } = await axios.get(apiUrl);
 
-    if (!data || !data.status || !data.data) {
-      return reply("⚠️ Failed to fetch Twitter/X user details. Ensure the username is correct.");
+    if (!data.status) {
+      return reply("❌ User not found. Please check the username and try again.");
     }
 
-    const user = data.data;
-    const verifiedBadge = user.verified ? "✅" : "❌";
+    const user = data.data.user;
+    const stats = data.data.stats;
 
-    const caption = `╭━━━〔 *TWITTER/X STALKER* 〕━━━⊷\n`
-      + `┃👤 *Name:* ${user.name}\n`
-      + `┃🔹 *Username:* @${user.username}\n`
-      + `┃✔️ *Verified:* ${verifiedBadge}\n`
-      + `┃👥 *Followers:* ${user.followers_count}\n`
-      + `┃👤 *Following:* ${user.following_count}\n`
-      + `┃📝 *Tweets:* ${user.tweets_count}\n`
-      + `┃📅 *Joined:* ${user.created}\n`
-      + `┃🔗 *Profile:* [Click Here](${user.url})\n`
-      + `╰━━━⪼\n\n`
-      + `🔹 *Powered BY 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
+    const profileInfo = `🎭 *TikTok Profile Stalker* 🎭
 
-    await conn.sendMessage(from, {
-      image: { url: user.avatar },
-      caption: caption
-    }, { quoted: m });
+👤 *Username:* @${user.uniqueId}
+📛 *Nickname:* ${user.nickname}
+✅ *Verified:* ${user.verified ? "Yes ✅" : "No ❌"}
+📍 *Region:* ${user.region}
+📝 *Bio:* ${user.signature || "No bio available."}
+🔗 *Bio Link:* ${user.bioLink?.link || "No link available."}
+
+📊 *Statistics:*
+👥 *Followers:* ${stats.followerCount.toLocaleString()}
+👤 *Following:* ${stats.followingCount.toLocaleString()}
+❤️ *Likes:* ${stats.heartCount.toLocaleString()}
+🎥 *Videos:* ${stats.videoCount.toLocaleString()}
+
+📅 *Account Created:* ${new Date(user.createTime * 1000).toLocaleDateString()}
+🔒 *Private Account:* ${user.privateAccount ? "Yes 🔒" : "No 🌍"}
+
+🔗 *Profile URL:* https://www.tiktok.com/@${user.uniqueId}
+`;
+
+    const profileImage = { image: { url: user.avatarLarger }, caption: profileInfo };
+
+    await conn.sendMessage(from, profileImage, { quoted: m });
+  } catch (error) {
+    console.error("❌ Error in TikTok stalk command:", error);
+    reply("⚠️ An error occurred while fetching TikTok profile data.");
+  }
+});
+
+cmd({
+  pattern: "npm",
+  react: '📦',
+  filename: __filename,
+  use: ".npm <package-name>"
+}, async (conn, mek, msg, { from, args, reply }) => {
+  try {
+    if (!args.length) {
+      return reply("Please provide the name of the npm package you want to search for. Example: .npm express");
+    }
+
+    const packageName = args.join(" ");
+    const apiUrl = `https://registry.npmjs.org/${encodeURIComponent(packageName)}`;
+
+    const response = await axios.get(apiUrl);
+    if (response.status !== 200) {
+      throw new Error("Package not found or an error occurred.");
+    }
+
+    const packageData = response.data;
+    const latestVersion = packageData["dist-tags"].latest;
+    const description = packageData.description || "No description available.";
+    const npmUrl = `https://www.npmjs.com/package/${packageName}`;
+    const license = packageData.license || "Unknown";
+    const repository = packageData.repository ? packageData.repository.url : "Not available";
+
+    const message = `
+*𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 NPM SEARCH*
+
+*🔰 NPM PACKAGE:* ${packageName}
+*📄 DESCRIPTION:* ${description}
+*⏸️ LAST VERSION:* ${latestVersion}
+*🪪 LICENSE:* ${license}
+*🪩 REPOSITORY:* ${repository}
+*🔗 NPM URL:* ${npmUrl}
+`;
+
+    await conn.sendMessage(from, { text: message }, { quoted: mek });
 
   } catch (error) {
     console.error("Error:", error);
-    reply("❌ An error occurred while processing your request. Please try again.");
+
+    const errorMessage = `
+*❌ NPM Command Error Logs*
+
+*Error Message:* ${error.message}
+*Stack Trace:* ${error.stack || "Not available"}
+*Timestamp:* ${new Date().toISOString()}
+`;
+
+    await conn.sendMessage(from, { text: errorMessage }, { quoted: mek });
+    reply("An error occurred while fetching the npm package details.");
   }
 });
 
@@ -748,52 +992,6 @@ async (conn, mek, m) => {
         },
         { quoted: mek }
     );
-});
-
-cmd({
-    pattern: "getname",
-    alias: ["getnumber"],
-    react: "🔎",
-    filename: __filename
-},
-async (conn, mek, m, { reply, q }) => {
-    try {
-        if (!q) return reply("❌ Please provide a phone number.\n👉 Example: /getname +94771825xxx");
-
-        const num = q.replace(/[\s()-]/g, "");
-
-        if (numberCache[num]) return reply(numberCache[num]);
-
-        let contactName = num;
-        try {
-            const contact = await conn.onWhatsApp(num);
-            if (contact && contact.length > 0 && contact[0].exists) {
-                contactName = contact[0].notify || num;
-            }
-        } catch { }
-
-        const apiKey = "5fae6e0f3e530c6e638b6b924c6fddd3";
-        const url = `http://apilayer.net/api/validate?access_key=${apiKey}&number=${encodeURIComponent(num)}`;
-        const res = await axios.get(url);
-        const data = res.data;
-
-        let msg = `🛑 *Phone Lookup Result* ✅\n\n`;
-        msg += `👤 Name: ${contactName}\n`;
-        msg += `📞 Number: ${num}\n`;
-        msg += `✅ Valid: ${data.valid ? "Yes" : "No"}\n`;
-        msg += `🌍 Country: ${data.country_name || "Unknown"} (${data.country_code || "-"})\n`;
-        msg += `📍 Location: ${data.location || "Unknown"}\n`;
-        msg += `📡 Carrier: ${data.carrier || "Unknown"}\n`;
-        msg += `📱 Line Type: ${data.line_type || "Unknown"}\n`;
-
-        numberCache[num] = msg;
-
-        reply(msg);
-
-    } catch (e) {
-        console.error("Error in getname:", e);
-        reply("❌ Failed to fetch number details. Please check your API or try again.");
-    }
 });
 
 cmd({
@@ -920,201 +1118,53 @@ _Email will expire after 24 hours_
 });
 
 cmd({
-    pattern: "define",
-    react: "🔍",
+    pattern: "countryinfo",
+    alias: ["cinfo", "country","cinfo2"],
+    react: "🌍",
     filename: __filename
 },
-async (conn, mek, m, { from, q, reply }) => {
+async (conn, mek, m, { from, args, q, reply, react }) => {
     try {
-        if (!q) return reply("Please provide a word to define.\n\n📌 *Usage:* .define [word]");
+        if (!q) return reply("Please provide a country name.\nExample: `.countryinfo Sri Lanka`");
 
-        const word = q.trim();
-        const url = `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`;
+        const apiUrl = `https://api.siputzx.my.id/api/tools/countryInfo?name=${encodeURIComponent(q)}`;
+        const { data } = await axios.get(apiUrl);
 
-        const response = await axios.get(url);
-        const definitionData = response.data[0];
-
-        const definition = definitionData.meanings[0].definitions[0].definition;
-        const example = definitionData.meanings[0].definitions[0].example || '❌ No example available';
-        const synonyms = definitionData.meanings[0].definitions[0].synonyms.join(', ') || '❌ No synonyms available';
-        const phonetics = definitionData.phonetics[0]?.text || '🔇 No phonetics available';
-        const audio = definitionData.phonetics[0]?.audio || null;
-
-        const wordInfo = `
-📖 *Word*: *${definitionData.word}*  
-🗣️ *Pronunciation*: _${phonetics}_  
-📚 *Definition*: ${definition}  
-✍️ *Example*: ${example}  
-📝 *Synonyms*: ${synonyms}  
-
-🔗 *Powered By 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
-
-        if (audio) {
-            await conn.sendMessage(from, { audio: { url: audio }, mimetype: 'audio/mpeg' }, { quoted: mek });
+        if (!data.status || !data.data) {
+            await react("❌");
+            return reply(`No information found for *${q}*. Please check the country name.`);
         }
 
-        return reply(wordInfo);
+        const info = data.data;
+        let neighborsText = info.neighbors.length > 0
+            ? info.neighbors.map(n => `🌍 *${n.name}*`).join(", ")
+            : "No neighboring countries found.";
+
+        const text = `🌍 *Country Information: ${info.name}* 🌍\n\n` +
+                     `🏛 *Capital:* ${info.capital}\n` +
+                     `📍 *Continent:* ${info.continent.name} ${info.continent.emoji}\n` +
+                     `📞 *Phone Code:* ${info.phoneCode}\n` +
+                     `📏 *Area:* ${info.area.squareKilometers} km² (${info.area.squareMiles} mi²)\n` +
+                     `🚗 *Driving Side:* ${info.drivingSide}\n` +
+                     `💱 *Currency:* ${info.currency}\n` +
+                     `🔤 *Languages:* ${info.languages.native.join(", ")}\n` +
+                     `🌟 *Famous For:* ${info.famousFor}\n` +
+                     `🌍 *ISO Codes:* ${info.isoCode.alpha2.toUpperCase()}, ${info.isoCode.alpha3.toUpperCase()}\n` +
+                     `🌎 *Internet TLD:* ${info.internetTLD}\n\n` +
+                     `🔗 *Neighbors:* ${neighborsText}`;
+
+        await conn.sendMessage(from, {
+            image: { url: info.flag },
+            caption: text,
+            contextInfo: { mentionedJid: [m.sender] }
+        }, { quoted: mek });
+
+        await react("✅");
     } catch (e) {
-        console.error("❌ Error:", e);
-        if (e.response && e.response.status === 404) {
-            return reply("🚫 *Word not found.* Please check the spelling and try again.");
-        }
-        return reply("⚠️ An error occurred while fetching the definition. Please try again later.");
+        console.error("Error in countryinfo command:", e);
+        await react("❌");
+        reply("An error occurred while fetching country information.");
     }
-});
-
-cmd({
-    pattern: "app",
-    react: '📲',
-    filename: __filename
-},
-async (conn, mek, m, { from, q, reply }) => {
-    try {
-        if (!q) return reply("❌ Please provide an app name to search.");
-
-        await conn.sendMessage(from, { react: { text: '⏳', key: m.key } });
-
-        const apiUrl = `https://api.deline.web.id/search/playstore?q=${encodeURIComponent(q)}`;
-        const response = await axios.get(apiUrl);
-
-        if (!response.data || !response.data.result || response.data.result.length === 0) {
-            await conn.sendMessage(from, { react: { text: '❌', key: m.key } });
-            return reply("❌ No results found for that app name.");
-        }
-
-        const apps = response.data.result.slice(0, 5);
-
-        let finalMessage = `📲 *PLAY STORE SEARCH RESULTS*\n\n`;
-
-        apps.forEach((app, index) => {
-            finalMessage += `🔸 *${index + 1}. ${app.nama}*\n`;
-            finalMessage += `• 👨‍💻 *Dev:* ${app.developer}\n`;
-            finalMessage += `• ⭐ *Rating:* ${app.rate2 || 'N/A'}\n`;
-            finalMessage += `• 🔗 *Link:* ${app.link}\n\n`;
-            finalMessage += `─────────────────\n\n`;
-        });
-
-        finalMessage += `*Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳*`;
-
-        await conn.sendMessage(
-            from,
-            { text: finalMessage },
-            { quoted: mek }
-        );
-
-        await conn.sendMessage(from, { react: { text: '✅', key: m.key } });
-
-    } catch (error) {
-        console.error("Play Store Error:", error);
-        await conn.sendMessage(from, { react: { text: '❌', key: m.key } });
-        reply("❌ Error fetching Play Store results. Please try again later.");
-    }
-});
-
-cmd({
-  pattern: "tiktokstalk",
-  alias: ["tstalk", "ttstalk"],
-  react: "📱",
-  filename: __filename
-}, async (conn, m, store, { from, args, q, reply }) => {
-  try {
-    if (!q) {
-      return reply("❎ Please provide a TikTok username.\n\n*Example:* .tiktokstalk mrbeast");
-    }
-
-    const apiUrl = `https://api.siputzx.my.id/api/stalk/tiktok?username=${encodeURIComponent(q)}`;
-    const { data } = await axios.get(apiUrl);
-
-    if (!data.status) {
-      return reply("❌ User not found. Please check the username and try again.");
-    }
-
-    const user = data.data.user;
-    const stats = data.data.stats;
-
-    const profileInfo = `🎭 *TikTok Profile Stalker* 🎭
-
-👤 *Username:* @${user.uniqueId}
-📛 *Nickname:* ${user.nickname}
-✅ *Verified:* ${user.verified ? "Yes ✅" : "No ❌"}
-📍 *Region:* ${user.region}
-📝 *Bio:* ${user.signature || "No bio available."}
-🔗 *Bio Link:* ${user.bioLink?.link || "No link available."}
-
-📊 *Statistics:*
-👥 *Followers:* ${stats.followerCount.toLocaleString()}
-👤 *Following:* ${stats.followingCount.toLocaleString()}
-❤️ *Likes:* ${stats.heartCount.toLocaleString()}
-🎥 *Videos:* ${stats.videoCount.toLocaleString()}
-
-📅 *Account Created:* ${new Date(user.createTime * 1000).toLocaleDateString()}
-🔒 *Private Account:* ${user.privateAccount ? "Yes 🔒" : "No 🌍"}
-
-🔗 *Profile URL:* https://www.tiktok.com/@${user.uniqueId}
-`;
-
-    const profileImage = { image: { url: user.avatarLarger }, caption: profileInfo };
-
-    await conn.sendMessage(from, profileImage, { quoted: m });
-  } catch (error) {
-    console.error("❌ Error in TikTok stalk command:", error);
-    reply("⚠️ An error occurred while fetching TikTok profile data.");
-  }
-});
-
-cmd({
-  pattern: "npm",
-  react: '📦',
-  filename: __filename,
-  use: ".npm <package-name>"
-}, async (conn, mek, msg, { from, args, reply }) => {
-  try {
-    if (!args.length) {
-      return reply("Please provide the name of the npm package you want to search for. Example: .npm express");
-    }
-
-    const packageName = args.join(" ");
-    const apiUrl = `https://registry.npmjs.org/${encodeURIComponent(packageName)}`;
-
-    const response = await axios.get(apiUrl);
-    if (response.status !== 200) {
-      throw new Error("Package not found or an error occurred.");
-    }
-
-    const packageData = response.data;
-    const latestVersion = packageData["dist-tags"].latest;
-    const description = packageData.description || "No description available.";
-    const npmUrl = `https://www.npmjs.com/package/${packageName}`;
-    const license = packageData.license || "Unknown";
-    const repository = packageData.repository ? packageData.repository.url : "Not available";
-
-    const message = `
-*𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 NPM SEARCH*
-
-*🔰 NPM PACKAGE:* ${packageName}
-*📄 DESCRIPTION:* ${description}
-*⏸️ LAST VERSION:* ${latestVersion}
-*🪪 LICENSE:* ${license}
-*🪩 REPOSITORY:* ${repository}
-*🔗 NPM URL:* ${npmUrl}
-`;
-
-    await conn.sendMessage(from, { text: message }, { quoted: mek });
-
-  } catch (error) {
-    console.error("Error:", error);
-
-    const errorMessage = `
-*❌ NPM Command Error Logs*
-
-*Error Message:* ${error.message}
-*Stack Trace:* ${error.stack || "Not available"}
-*Timestamp:* ${new Date().toISOString()}
-`;
-
-    await conn.sendMessage(from, { text: errorMessage }, { quoted: mek });
-    reply("An error occurred while fetching the npm package details.");
-  }
 });
 
 cmd({
@@ -1169,6 +1219,63 @@ async (conn, mek, m, { from, args, reply }) => {
             `⚠ Error: ${err.response?.data?.error || err.message}`;
         
         reply(`${errorMsg}\n\nUsage: .otpbox +2547322xx`);
+    }
+});
+
+cmd({
+    pattern: "tempnum",
+    alias: ["fakenum", "tempnumber"],
+    react: "📱",
+    use: "<country-code>"
+},
+async (conn, mek, m, { from, args, reply }) => {
+    try {
+        if (!args || args.length < 1) {
+            return reply(`❌ *Usage:* .tempnum <country-code>\nExample: .tempnum us\n\n📦 Use .otpbox <number>* to check OTPs`);
+        }
+
+        const countryCode = args[0].toLowerCase();
+        
+        const { data } = await axios.get(
+            `https://api.vreden.my.id/api/tools/fakenumber/listnumber?id=${countryCode}`,
+            { 
+                timeout: 10000,
+                validateStatus: status => status === 200
+            }
+        );
+
+        if (!data?.result || !Array.isArray(data.result)) {
+            console.error("Invalid API structure:", data);
+            return reply(`⚠ Invalid API response format\nTry .tempnum us`);
+        }
+
+        if (data.result.length === 0) {
+            return reply(`📭 No numbers available for *${countryCode.toUpperCase()}*\nTry another country code!\n\nUse .otpbox <number> after selection`);
+        }
+
+        const numbers = data.result.slice(0, 25);
+        const numberList = numbers.map((num, i) => 
+            `${String(i+1).padStart(2, ' ')}. ${num.number}`
+        ).join("\n");
+
+        await reply(
+            `╭──「 📱 TEMPORARY NUMBERS 」\n` +
+            `│\n` +
+            `│ Country: ${countryCode.toUpperCase()}\n` +
+            `│ Numbers Found: ${numbers.length}\n` +
+            `│\n` +
+            `${numberList}\n\n` +
+            `╰──「 📦 USE: .otpbox <number> 」\n` +
+            `_Example: .otpbox +1234567890_`
+        );
+
+    } catch (err) {
+        console.error("API Error:", err);
+        const errorMessage = err.code === "ECONNABORTED" ? 
+            `⏳ *Timeout*: API took too long\nTry smaller country codes like 'us', 'gb'` :
+            `⚠ *Error*: ${err.message}\nUse format: .tempnum <country-code>`;
+            
+        reply(`${errorMessage}\n\n🔑 Remember: ${prefix}otpinbox <number>`);
     }
 });
 
@@ -1232,113 +1339,6 @@ cmd({
     } catch (error) {
         console.error("Sticker Error:", error);
         reply(`❌ Error: ${error.message}`);
-    }
-});
-
-cmd({
-    pattern: "tempnum",
-    alias: ["fakenum", "tempnumber"],
-    react: "📱",
-    use: "<country-code>"
-},
-async (conn, mek, m, { from, args, reply }) => {
-    try {
-        if (!args || args.length < 1) {
-            return reply(`❌ *Usage:* .tempnum <country-code>\nExample: .tempnum us\n\n📦 Use .otpbox <number>* to check OTPs`);
-        }
-
-        const countryCode = args[0].toLowerCase();
-        
-        const { data } = await axios.get(
-            `https://api.vreden.my.id/api/tools/fakenumber/listnumber?id=${countryCode}`,
-            { 
-                timeout: 10000,
-                validateStatus: status => status === 200
-            }
-        );
-
-        if (!data?.result || !Array.isArray(data.result)) {
-            console.error("Invalid API structure:", data);
-            return reply(`⚠ Invalid API response format\nTry .tempnum us`);
-        }
-
-        if (data.result.length === 0) {
-            return reply(`📭 No numbers available for *${countryCode.toUpperCase()}*\nTry another country code!\n\nUse .otpbox <number> after selection`);
-        }
-
-        const numbers = data.result.slice(0, 25);
-        const numberList = numbers.map((num, i) => 
-            `${String(i+1).padStart(2, ' ')}. ${num.number}`
-        ).join("\n");
-
-        await reply(
-            `╭──「 📱 TEMPORARY NUMBERS 」\n` +
-            `│\n` +
-            `│ Country: ${countryCode.toUpperCase()}\n` +
-            `│ Numbers Found: ${numbers.length}\n` +
-            `│\n` +
-            `${numberList}\n\n` +
-            `╰──「 📦 USE: .otpbox <number> 」\n` +
-            `_Example: .otpbox +1234567890_`
-        );
-
-    } catch (err) {
-        console.error("API Error:", err);
-        const errorMessage = err.code === "ECONNABORTED" ? 
-            `⏳ *Timeout*: API took too long\nTry smaller country codes like 'us', 'gb'` :
-            `⚠ *Error*: ${err.message}\nUse format: .tempnum <country-code>`;
-            
-        reply(`${errorMessage}\n\n🔑 Remember: ${prefix}otpinbox <number>`);
-    }
-});
-
-cmd({
-    pattern: "countryinfo",
-    alias: ["cinfo", "country","cinfo2"],
-    react: "🌍",
-    filename: __filename
-},
-async (conn, mek, m, { from, args, q, reply, react }) => {
-    try {
-        if (!q) return reply("Please provide a country name.\nExample: `.countryinfo Sri Lanka`");
-
-        const apiUrl = `https://api.siputzx.my.id/api/tools/countryInfo?name=${encodeURIComponent(q)}`;
-        const { data } = await axios.get(apiUrl);
-
-        if (!data.status || !data.data) {
-            await react("❌");
-            return reply(`No information found for *${q}*. Please check the country name.`);
-        }
-
-        const info = data.data;
-        let neighborsText = info.neighbors.length > 0
-            ? info.neighbors.map(n => `🌍 *${n.name}*`).join(", ")
-            : "No neighboring countries found.";
-
-        const text = `🌍 *Country Information: ${info.name}* 🌍\n\n` +
-                     `🏛 *Capital:* ${info.capital}\n` +
-                     `📍 *Continent:* ${info.continent.name} ${info.continent.emoji}\n` +
-                     `📞 *Phone Code:* ${info.phoneCode}\n` +
-                     `📏 *Area:* ${info.area.squareKilometers} km² (${info.area.squareMiles} mi²)\n` +
-                     `🚗 *Driving Side:* ${info.drivingSide}\n` +
-                     `💱 *Currency:* ${info.currency}\n` +
-                     `🔤 *Languages:* ${info.languages.native.join(", ")}\n` +
-                     `🌟 *Famous For:* ${info.famousFor}\n` +
-                     `🌍 *ISO Codes:* ${info.isoCode.alpha2.toUpperCase()}, ${info.isoCode.alpha3.toUpperCase()}\n` +
-                     `🌎 *Internet TLD:* ${info.internetTLD}\n\n` +
-                     `🔗 *Neighbors:* ${neighborsText}`;
-
-        await conn.sendMessage(from, {
-            image: { url: info.flag },
-            caption: text,
-            contextInfo: { mentionedJid: [m.sender] }
-        }, { quoted: mek });
-
-        await react("✅");
-    } catch (e) {
-        console.error("Error in countryinfo command:", e);
-        await react("❌");
-        reply("An error occurred while fetching country information.");
     }
 });
 
@@ -1414,70 +1414,66 @@ async (conn, mek, m, { from, reply, sender, args }) => {
 });
 
 cmd({
-  pattern: "screenshot",
-  react: "🌐",
-  alias: ["ss", "ssweb"],
-  use: ".screenshot <url>",
-  filename: __filename,
-}, async (conn, mek, msg, { from, args, reply }) => {
-  try {
-    const url = args[0];
-    if (!url) return reply("❌ Please provide a URL\nExample: .screenshot https://google.com");
-    if (!url.startsWith("http")) return reply("❌ URL must start with http:// or https://");
-
-    const loadingBars = [
-        { percent: 10, bar: "[▓░░░░░░░░░]", text: "✦ Initializing capture..." },
-        { percent: 20, bar: "[▓▓░░░░░░░░]", text: "✦ Connecting to website..." },
-        { percent: 30, bar: "[▓▓▓░░░░░░░]", text: "✦ Loading page content..." },
-        { percent: 40, bar: "[▓▓▓▓░░░░░░]", text: "✦ Rendering elements..." },
-        { percent: 50, bar: "[▓▓▓▓▓░░░░░]", text: "✦ Processing JavaScript..." },
-        { percent: 60, bar: "[▓▓▓▓▓▓░░░░]", text: "✦ Capturing viewport..." },
-        { percent: 70, bar: "[▓▓▓▓▓▓▓░░░]", text: "✦ Scrolling page..." },
-        { percent: 80, bar: "[▓▓▓▓▓▓▓▓░░]", text: "✦ Finalizing screenshot..." },
-        { percent: 90, bar: "[▓▓▓▓▓▓▓▓▓░]", text: "✦ Optimizing image..." },
-        { percent: 100, bar: "[▓▓▓▓▓▓▓▓▓▓]", text: "✓ Capture complete!" }
-    ];
-
-    const loadingMsg = await conn.sendMessage(from, {
-        text: "🔄 Starting screenshot capture...\n✦ Please wait..."
-    }, { quoted: mek });
-
-    for (const frame of loadingBars) {
-        await sleep(800);
-        await conn.relayMessage(from, {
-            protocolMessage: {
-                key: loadingMsg.key,
-                type: 14,
-                editedMessage: {
-                    conversation: `📸 ${frame.bar} ${frame.percent}%\n${frame.text}`
-                }
-            }
-        }, {});
-    }
-
-    await sleep(800);
-    await conn.relayMessage(from, {
-        protocolMessage: {
-            key: loadingMsg.key,
-            type: 14,
-            editedMessage: {
-                conversation: "✅ Screenshot Captured!\n✦ Sending now..."
-            }
+    pattern: "convertmoney",
+    react: "💸",
+    alias: ["currency", "cvmoney"],
+    use: ".currency amount fromCurrency toCurrency (e.g: .convert 100 USD EUR)",
+    filename: __filename,
+}, async (conn, mek, msg, { from, reply, args }) => {
+    try {
+        if (args.length !== 3) {
+            return reply("*⭕ ɪɴᴠᴀʟɪᴅ ғᴏʀᴍᴀᴛ! ᴜsᴇ: .ᴄᴜʀʀᴇɴᴄʏ ᴀᴍᴏᴜɴᴛ ғʀᴏᴍᴄᴜʀʀᴇɴᴄʏ ᴛᴏᴄᴜʀʀᴇɴᴄʏ*\n*ᴇxᴀᴍᴘʟᴇ: .ᴄᴜʀʀᴇɴᴄʏ 𝟷𝟶𝟶 ᴜsᴅ ᴘᴋʀ*");
         }
-    }, {});
 
-    await sleep(1000);
+        const amount = parseFloat(args[0]);
+        const fromCurrency = args[1].toUpperCase();
+        const toCurrency = args[2].toUpperCase();
 
-    await conn.sendMessage(from, {
-        image: { url: `https://image.thum.io/get/fullpage/${url}` },
-        caption: "- 🖼️ *Screenshot Generated*\n\n" +
-                "> Its 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 say it beiby 🎭"
-    }, { quoted: mek });
+        if (isNaN(amount)) {
+            return reply("*❌ ᴘʟᴇᴀsᴇ ᴘʀᴏᴠɪᴅᴇ ᴀ ᴠᴀʟɪᴅ ᴀᴍᴏᴜɴᴛ!*");
+        }
 
-  } catch (error) {
-    console.error("Error:", error);
-    reply("❌ Failed to capture screenshot\n✦ Please try again later");
-  }
+        const response = await axios.get(`${BASE_URL}/${API_KEY}/latest/${fromCurrency}`);
+        
+        if (response.data.result === "error") {
+            throw new Error(response.data["error-type"]);
+        }
+
+        const rates = response.data.conversion_rates;
+
+        if (!rates[toCurrency]) {
+            return reply("*❌ ɪɴᴠᴀʟɪᴅ ᴛᴀʀɢᴇᴛ ᴄᴜʀʀᴇɴᴄʏ ᴄᴏᴅᴇ! ᴘʟᴇᴀsᴇ ᴜsᴇ ᴠᴀʟɪᴅ ᴄᴜʀʀᴇɴᴄʏ ᴄᴏᴅᴇs ʟɪᴋᴇ ᴜsᴅ, ᴇᴜʀ, ɢʙᴘ, ᴇᴛᴄ.*");
+        }
+
+        const convertedAmount = (amount * rates[toCurrency]).toFixed(2);
+        const formattedAmount = new Intl.NumberFormat().format(amount);
+        const formattedResult = new Intl.NumberFormat().format(convertedAmount);
+
+        const message = `*🌍 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 CURRENCY CONVERSION 💵*\n\n` +
+            `*💲 Form:* ${formattedAmount} ${fromCurrency}\n` +
+            `*🏷️ To:* ${formattedResult} ${toCurrency}\n` +
+            `*💰 Rate:* 1 ${fromCurrency} = ${rates[toCurrency]} ${toCurrency}\n\n` +
+            `*⏰ Last Updated:* ${response.data.time_last_update_utc}`;
+
+        reply(message);
+
+    } catch (error) {
+        console.error("Currency conversion error:", error);
+        
+        if (error.message === "unsupported-code") {
+            reply("❌ Invalid currency code! Please use valid currency codes like USD, EUR, GBP, etc.");
+        } else if (error.message === "malformed-request") {
+            reply("❌ Invalid API request format. Please try again.");
+        } else if (error.message === "invalid-key") {
+            reply("❌ API key validation failed. Please contact the administrator.");
+        } else if (error.message === "inactive-account") {
+            reply("❌ API account is not active. Please contact the administrator.");
+        } else if (error.message === "quota-reached") {
+            reply("❌ API quota has been reached. Please try again later.");
+        } else {
+            reply("❌ Failed to convert currency. Please try again later.");
+        }
+    }
 });
 
 cmd({
@@ -1548,66 +1544,70 @@ async(conn, mek, m, {from, l, quoted, body, isCmd, command, args, q, isGroup, se
 });
 
 cmd({
-    pattern: "convertmoney",
-    react: "💸",
-    alias: ["currency", "cvmoney"],
-    use: ".currency amount fromCurrency toCurrency (e.g: .convert 100 USD EUR)",
-    filename: __filename,
-}, async (conn, mek, msg, { from, reply, args }) => {
-    try {
-        if (args.length !== 3) {
-            return reply("*⭕ ɪɴᴠᴀʟɪᴅ ғᴏʀᴍᴀᴛ! ᴜsᴇ: .ᴄᴜʀʀᴇɴᴄʏ ᴀᴍᴏᴜɴᴛ ғʀᴏᴍᴄᴜʀʀᴇɴᴄʏ ᴛᴏᴄᴜʀʀᴇɴᴄʏ*\n*ᴇxᴀᴍᴘʟᴇ: .ᴄᴜʀʀᴇɴᴄʏ 𝟷𝟶𝟶 ᴜsᴅ ᴘᴋʀ*");
-        }
+  pattern: "screenshot",
+  react: "🌐",
+  alias: ["ss", "ssweb"],
+  use: ".screenshot <url>",
+  filename: __filename,
+}, async (conn, mek, msg, { from, args, reply }) => {
+  try {
+    const url = args[0];
+    if (!url) return reply("❌ Please provide a URL\nExample: .screenshot https://google.com");
+    if (!url.startsWith("http")) return reply("❌ URL must start with http:// or https://");
 
-        const amount = parseFloat(args[0]);
-        const fromCurrency = args[1].toUpperCase();
-        const toCurrency = args[2].toUpperCase();
+    const loadingBars = [
+        { percent: 10, bar: "[▓░░░░░░░░░]", text: "✦ Initializing capture..." },
+        { percent: 20, bar: "[▓▓░░░░░░░░]", text: "✦ Connecting to website..." },
+        { percent: 30, bar: "[▓▓▓░░░░░░░]", text: "✦ Loading page content..." },
+        { percent: 40, bar: "[▓▓▓▓░░░░░░]", text: "✦ Rendering elements..." },
+        { percent: 50, bar: "[▓▓▓▓▓░░░░░]", text: "✦ Processing JavaScript..." },
+        { percent: 60, bar: "[▓▓▓▓▓▓░░░░]", text: "✦ Capturing viewport..." },
+        { percent: 70, bar: "[▓▓▓▓▓▓▓░░░]", text: "✦ Scrolling page..." },
+        { percent: 80, bar: "[▓▓▓▓▓▓▓▓░░]", text: "✦ Finalizing screenshot..." },
+        { percent: 90, bar: "[▓▓▓▓▓▓▓▓▓░]", text: "✦ Optimizing image..." },
+        { percent: 100, bar: "[▓▓▓▓▓▓▓▓▓▓]", text: "✓ Capture complete!" }
+    ];
 
-        if (isNaN(amount)) {
-            return reply("*❌ ᴘʟᴇᴀsᴇ ᴘʀᴏᴠɪᴅᴇ ᴀ ᴠᴀʟɪᴅ ᴀᴍᴏᴜɴᴛ!*");
-        }
+    const loadingMsg = await conn.sendMessage(from, {
+        text: "🔄 Starting screenshot capture...\n✦ Please wait..."
+    }, { quoted: mek });
 
-        const response = await axios.get(`${BASE_URL}/${API_KEY}/latest/${fromCurrency}`);
-        
-        if (response.data.result === "error") {
-            throw new Error(response.data["error-type"]);
-        }
-
-        const rates = response.data.conversion_rates;
-
-        if (!rates[toCurrency]) {
-            return reply("*❌ ɪɴᴠᴀʟɪᴅ ᴛᴀʀɢᴇᴛ ᴄᴜʀʀᴇɴᴄʏ ᴄᴏᴅᴇ! ᴘʟᴇᴀsᴇ ᴜsᴇ ᴠᴀʟɪᴅ ᴄᴜʀʀᴇɴᴄʏ ᴄᴏᴅᴇs ʟɪᴋᴇ ᴜsᴅ, ᴇᴜʀ, ɢʙᴘ, ᴇᴛᴄ.*");
-        }
-
-        const convertedAmount = (amount * rates[toCurrency]).toFixed(2);
-        const formattedAmount = new Intl.NumberFormat().format(amount);
-        const formattedResult = new Intl.NumberFormat().format(convertedAmount);
-
-        const message = `*🌍 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 CURRENCY CONVERSION 💵*\n\n` +
-            `*💲 Form:* ${formattedAmount} ${fromCurrency}\n` +
-            `*🏷️ To:* ${formattedResult} ${toCurrency}\n` +
-            `*💰 Rate:* 1 ${fromCurrency} = ${rates[toCurrency]} ${toCurrency}\n\n` +
-            `*⏰ Last Updated:* ${response.data.time_last_update_utc}`;
-
-        reply(message);
-
-    } catch (error) {
-        console.error("Currency conversion error:", error);
-        
-        if (error.message === "unsupported-code") {
-            reply("❌ Invalid currency code! Please use valid currency codes like USD, EUR, GBP, etc.");
-        } else if (error.message === "malformed-request") {
-            reply("❌ Invalid API request format. Please try again.");
-        } else if (error.message === "invalid-key") {
-            reply("❌ API key validation failed. Please contact the administrator.");
-        } else if (error.message === "inactive-account") {
-            reply("❌ API account is not active. Please contact the administrator.");
-        } else if (error.message === "quota-reached") {
-            reply("❌ API quota has been reached. Please try again later.");
-        } else {
-            reply("❌ Failed to convert currency. Please try again later.");
-        }
+    for (const frame of loadingBars) {
+        await sleep(800);
+        await conn.relayMessage(from, {
+            protocolMessage: {
+                key: loadingMsg.key,
+                type: 14,
+                editedMessage: {
+                    conversation: `📸 ${frame.bar} ${frame.percent}%\n${frame.text}`
+                }
+            }
+        }, {});
     }
+
+    await sleep(800);
+    await conn.relayMessage(from, {
+        protocolMessage: {
+            key: loadingMsg.key,
+            type: 14,
+            editedMessage: {
+                conversation: "✅ Screenshot Captured!\n✦ Sending now..."
+            }
+        }
+    }, {});
+
+    await sleep(1000);
+
+    await conn.sendMessage(from, {
+        image: { url: `https://image.thum.io/get/fullpage/${url}` },
+        caption: "- 🖼️ *Screenshot Generated*\n\n" +
+                "> Its 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳 say it beiby 🎭"
+    }, { quoted: mek });
+
+  } catch (error) {
+    console.error("Error:", error);
+    reply("❌ Failed to capture screenshot\n✦ Please try again later");
+  }
 });
 
 cmd({
