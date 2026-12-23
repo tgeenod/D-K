@@ -49,6 +49,43 @@ async (conn, mek, m, { from, reply, args }) => {
 });
 
 cmd({
+    pattern: "ring2",
+    react: "🎧",
+    filename: __filename,
+},
+async (conn, mek, m, { from, reply, args }) => {
+    try {
+        const query = args.join(" ");
+        if (!query) {
+            return reply("Please provide a search term!\nExample: *.ringtone Boy*");
+        }
+
+        const { data } = await axios.get(`https://lance-frank-asta.onrender.com/api/ringtone?title=${encodeURIComponent(query)}`);
+
+        if (!data.status || !data.results || data.results.length === 0) {
+            return reply("❌ No ringtones found. Try a different keyword!");
+        }
+
+        const randomTone = data.results[Math.floor(Math.random() * data.results.length)];
+
+        await conn.sendMessage(
+            from,
+            {
+                audio: { url: randomTone.audio },
+                mimetype: "audio/mpeg",
+                fileName: `${randomTone.title || "ringtone"}.mp3`,
+                caption: `🎶 *Title:* ${randomTone.title}\n🔗 [Source](${randomTone.source})`
+            },
+            { quoted: m }
+        );
+
+    } catch (error) {
+        console.error("Error in ringtone command:", error);
+        reply("⚠️ Oops! Something went wrong while fetching the ringtone. Try again later.");
+    }
+});
+
+cmd({
   pattern: "gdrive",
   react: "🌐",
   filename: __filename
@@ -88,43 +125,6 @@ cmd({
     console.error("Error:", error);
     reply("❌ An error occurred while fetching the Google Drive file. Please try again.");
   }
-});
-
-cmd({
-    pattern: "ring2",
-    react: "🎧",
-    filename: __filename,
-},
-async (conn, mek, m, { from, reply, args }) => {
-    try {
-        const query = args.join(" ");
-        if (!query) {
-            return reply("Please provide a search term!\nExample: *.ringtone Boy*");
-        }
-
-        const { data } = await axios.get(`https://lance-frank-asta.onrender.com/api/ringtone?title=${encodeURIComponent(query)}`);
-
-        if (!data.status || !data.results || data.results.length === 0) {
-            return reply("❌ No ringtones found. Try a different keyword!");
-        }
-
-        const randomTone = data.results[Math.floor(Math.random() * data.results.length)];
-
-        await conn.sendMessage(
-            from,
-            {
-                audio: { url: randomTone.audio },
-                mimetype: "audio/mpeg",
-                fileName: `${randomTone.title || "ringtone"}.mp3`,
-                caption: `🎶 *Title:* ${randomTone.title}\n🔗 [Source](${randomTone.source})`
-            },
-            { quoted: m }
-        );
-
-    } catch (error) {
-        console.error("Error in ringtone command:", error);
-        reply("⚠️ Oops! Something went wrong while fetching the ringtone. Try again later.");
-    }
 });
 
 cmd({
@@ -214,61 +214,6 @@ async (conn, mek, m, { from, q, reply }) => {
         console.error("❌ MEGA Downloader Error:", error);
         reply("❌ Failed to download file from Mega.nz. Make sure the link is valid and file is accessible.");
     }
-});
-
-cmd({
-  pattern: "tiktoksearch",
-  alias: ["tiktoks", "tiks"],
-  react: '✅',
-  filename: __filename
-}, async (conn, m, store, {
-  from,
-  args,
-  reply
-}) => {
-  if (!args[0]) {
-    return reply("🌸 What do you want to search on TikTok?\n\n*Usage Example:*\n.tiktoksearch <query>");
-  }
-
-  const query = args.join(" ");
-  await store.react('⌛');
-
-  try {
-    reply(`🔎 Searching TikTok for: *${query}*`);
-    
-    const response = await fetch(`https://apis-starlights-team.koyeb.app/starlight/tiktoksearch?text=${encodeURIComponent(query)}`);
-    const data = await response.json();
-
-    if (!data || !data.data || data.data.length === 0) {
-      await store.react('❌');
-      return reply("❌ No results found for your query. Please try with a different keyword.");
-    }
-
-    const results = data.data.slice(0, 5).sort(() => Math.random() - 0.5);
-
-    for (const video of results) {
-      const message = `🌸 *TikTok Video Result*:\n\n`
-        + `*• Title*: ${video.title}\n`
-        + `*• Author*: ${video.author || 'Unknown'}\n`
-        + `*• Duration*: ${video.duration || "Unknown"}\n`
-        + `*• URL*: ${video.link}\n\n`;
-
-      if (video.nowm) {
-        await conn.sendMessage(from, {
-          video: { url: video.nowm },
-          caption: message
-        }, { quoted: m });
-      } else {
-        reply(`❌ Failed to retrieve video for *"${video.title}"*.`);
-      }
-    }
-
-    await store.react('✅');
-  } catch (error) {
-    console.error("Error in TikTokSearch command:", error);
-    await store.react('❌');
-    reply("❌ An error occurred while searching TikTok. Please try again later.");
-  }
 });
 
 cmd({
@@ -379,6 +324,61 @@ cmd({
         console.error(err);
         reply("❌ Mega API download failed.");
     }
+});
+
+cmd({
+  pattern: "tiktoksearch",
+  alias: ["tiktoks", "tiks"],
+  react: '✅',
+  filename: __filename
+}, async (conn, m, store, {
+  from,
+  args,
+  reply
+}) => {
+  if (!args[0]) {
+    return reply("🌸 What do you want to search on TikTok?\n\n*Usage Example:*\n.tiktoksearch <query>");
+  }
+
+  const query = args.join(" ");
+  await store.react('⌛');
+
+  try {
+    reply(`🔎 Searching TikTok for: *${query}*`);
+    
+    const response = await fetch(`https://apis-starlights-team.koyeb.app/starlight/tiktoksearch?text=${encodeURIComponent(query)}`);
+    const data = await response.json();
+
+    if (!data || !data.data || data.data.length === 0) {
+      await store.react('❌');
+      return reply("❌ No results found for your query. Please try with a different keyword.");
+    }
+
+    const results = data.data.slice(0, 5).sort(() => Math.random() - 0.5);
+
+    for (const video of results) {
+      const message = `🌸 *TikTok Video Result*:\n\n`
+        + `*• Title*: ${video.title}\n`
+        + `*• Author*: ${video.author || 'Unknown'}\n`
+        + `*• Duration*: ${video.duration || "Unknown"}\n`
+        + `*• URL*: ${video.link}\n\n`;
+
+      if (video.nowm) {
+        await conn.sendMessage(from, {
+          video: { url: video.nowm },
+          caption: message
+        }, { quoted: m });
+      } else {
+        reply(`❌ Failed to retrieve video for *"${video.title}"*.`);
+      }
+    }
+
+    await store.react('✅');
+  } catch (error) {
+    console.error("Error in TikTokSearch command:", error);
+    await store.react('❌');
+    reply("❌ An error occurred while searching TikTok. Please try again later.");
+  }
 });
 
 cmd({
@@ -1981,7 +1981,7 @@ cmd({
 2️⃣ *Document Type*
 3️⃣ *Voice Note*
 
-> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙄𝙶𝙷𝚃-𝚇𝙼𝙳
+> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳
 `;
 
         const sentMsg = await conn.sendMessage(from, {
@@ -2082,7 +2082,7 @@ cmd({
     textList += "\n💬 *Reply with number to view details.*";
 
     const sentMsg = await conn.sendMessage(from, {
-      text: `*🔍 𝑷𝑨𝑺𝑻 𝑷𝑨𝑷𝑬𝑹𝑺 𝑾𝑰𝑲𝑰 𝑺𝑬𝑨𝑹𝑪𝑯 📚*\n\n${textList}\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝑇-𝚇𝙼𝙳`
+      text: `*🔍 𝑷𝑨𝑺𝑻 𝑷𝑨𝑷𝑬𝑹𝑺 𝑾𝑰𝑲𝑰 𝑺𝑬𝑨𝑹𝑪𝑯 📚*\n\n${textList}\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
     }, { quoted: mek });
 
     const paperMap = new Map();
@@ -2151,7 +2151,7 @@ cmd({
           document: { url: downloadUrl },
           mimetype: "application/pdf",
           fileName: `${title}.pdf`,
-          caption: `📚 *${title}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝑇-𝚇𝙼𝙳`
+          caption: `📚 *${title}*\n\n> Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`
         }, { quoted: msg });
       }
     };
