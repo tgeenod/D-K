@@ -21,6 +21,7 @@ const os = require('os');
 const Crypto = require('crypto');
 const path = require('path');
 const PhoneNumber = require('awesome-phonenumber');
+const { setupButtonMode } = require('./lib/buttonmode');
 const { writeExif, writeExifImg, writeExifVid } = require('./lib/exif');
 const { videoToWebp } = require('./lib/video-utils');
 const { imageToWebp } = require('./lib/image-utils');
@@ -62,6 +63,8 @@ async function connectToWA() {
         logger: P({ level: 'silent' }), printQRInTerminal: false,
         browser: Browsers.macOS("Firefox"), syncFullHistory: false, auth: state, version
     });
+
+    setupButtonMode(conn); // must stay before every other messages.upsert listener
 
     conn.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect } = update;
