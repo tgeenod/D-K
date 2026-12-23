@@ -89,28 +89,6 @@ async (conn, mek, m, { from, body, isOwner }) => {
 });
 
 cmd({
-  on: "body"
-},    
-async (conn, mek, m, { from, body, isOwner }) => {       
- if (config.AUTO_RECORDING === 'true') {
-                await conn.sendPresenceUpdate('recording', from);
-            }
-         } 
-   );
-
-cmd({
-  on: "body"
-}, async (conn, mek, m, { from }) => {
-  try {
-    if (config.ALWAYS_ONLINE === "true") {
-      await conn.sendPresenceUpdate("available", from);
-    }
-  } catch (e) {
-    console.error("[Presence Error]", e);
-  }
-});
-
-cmd({
     pattern: "shutdown",
     react: "🛑",
     filename: __filename
@@ -133,6 +111,16 @@ async (conn, mek, m, { from, isOwner, reply }) => {
 });
 
 cmd({
+  on: "body"
+},    
+async (conn, mek, m, { from, body, isOwner }) => {       
+ if (config.AUTO_RECORDING === 'true') {
+                await conn.sendPresenceUpdate('recording', from);
+            }
+         } 
+   );
+
+cmd({
     pattern: "getbio",
     filename: __filename,
 }, async (conn, mek, m, { args, reply }) => {
@@ -148,45 +136,15 @@ cmd({
 });
 
 cmd({
-  on: 'body'
-}, async (conn, m, store, {
-  from,
-  body,
-  sender,
-  isGroup,
-  isAdmins,
-  isBotAdmins
-}) => {
-  try {
-    if (!isGroup || isAdmins || !isBotAdmins) {
-      return;
-    }
-
-    const containsLink = linkPatterns.some(pattern => pattern.test(body));
-
-    if (containsLink && config.DELETE_LINKS === 'true') {
-      await conn.sendMessage(from, { delete: m.key }, { quoted: m });
-    }
-  } catch (error) {
-    console.error(error);
-  }
-});
-
-cmd({
   on: "body"
-},    
-async (conn, mek, m, { from, body, isOwner }) => {
-    const filePath = path.join(__dirname, '../lib/autoreply.json');
-    const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    for (const text in data) {
-        if (body.toLowerCase() === text.toLowerCase()) {
-            
-            if (config.AUTO_REPLY === 'true') {
-                await m.reply(data[text])
-            
-            }
-        }
-    }                
+}, async (conn, mek, m, { from }) => {
+  try {
+    if (config.ALWAYS_ONLINE === "true") {
+      await conn.sendPresenceUpdate("available", from);
+    }
+  } catch (e) {
+    console.error("[Presence Error]", e);
+  }
 });
 
 cmd({
@@ -206,6 +164,23 @@ cmd({
 });
 
 cmd({
+    pattern: "auto-typing",
+    description: "Enable or disable auto-typing feature.",
+    filename: __filename
+},    
+async (conn, mek, m, { from, args, isCreator, reply }) => {
+    if (!isCreator) return reply("*📛 ᴏɴʟʏ ᴛʜᴇ ᴏᴡɴᴇʀ ᴄᴀɴ ᴜsᴇ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!*");
+
+    const status = args[0]?.toLowerCase();
+    if (!["on", "off"].includes(status)) {
+        return reply("*🫟 ᴇxᴀᴍᴘʟᴇ:  .ᴀᴜᴛᴏ-ᴛʏᴘɪɴɢ ᴏɴ*");
+    }
+
+    config.AUTO_TYPING = status === "on" ? "true" : "false";
+    return reply(`Auto typing has been turned ${status}.`);
+});
+
+cmd({
     pattern: "clearchats",
     react: "🧹",
     filename: __filename
@@ -221,23 +196,6 @@ async (conn, mek, m, { from, isOwner, reply }) => {
     } catch (error) {
         reply(`❌ Error clearing chats: ${error.message}`);
     }
-});
-
-cmd({
-    pattern: "auto-typing",
-    description: "Enable or disable auto-typing feature.",
-    filename: __filename
-},    
-async (conn, mek, m, { from, args, isCreator, reply }) => {
-    if (!isCreator) return reply("*📛 ᴏɴʟʏ ᴛʜᴇ ᴏᴡɴᴇʀ ᴄᴀɴ ᴜsᴇ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) {
-        return reply("*🫟 ᴇxᴀᴍᴘʟᴇ:  .ᴀᴜᴛᴏ-ᴛʏᴘɪɴɢ ᴏɴ*");
-    }
-
-    config.AUTO_TYPING = status === "on" ? "true" : "false";
-    return reply(`Auto typing has been turned ${status}.`);
 });
 
 cmd({
@@ -312,6 +270,23 @@ async (conn, mek, m, { from, isOwner, quoted, reply }) => {
     } catch (error) {
         reply(`❌ Error updating profile picture: ${error.message}`);
     }
+});
+
+cmd({
+  on: "body"
+},    
+async (conn, mek, m, { from, body, isOwner }) => {
+    const filePath = path.join(__dirname, '../lib/autoreply.json');
+    const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    for (const text in data) {
+        if (body.toLowerCase() === text.toLowerCase()) {
+            
+            if (config.AUTO_REPLY === 'true') {
+                await m.reply(data[text])
+            
+            }
+        }
+    }                
 });
 
 cmd({
@@ -412,34 +387,6 @@ async (conn, mek, m, { from, args, isCreator, reply }) => {
     } else {
         return reply(`_example:  .readmessage on_`);
     }
-});
-
-cmd({
-  pattern: 'jid2',
-  filename: __filename
-}, async (conn, mek, m, { q, quoted, sender, reply }) => {
-  try {
-    let targetJid;
-    
-    if (m.quoted) {
-      targetJid = m.quoted.sender;
-    } 
-    else if (q) {
-      let number = q.replace(/[^0-9]/g, '');
-      if (!number) {
-        return reply("❌ Please provide a valid number.");
-      }
-      targetJid = number + '@s.whatsapp.net';
-    } 
-    else {
-      targetJid = sender;
-    }
-    
-    await reply(`User JID: ${targetJid}`);
-  } catch (error) {
-    console.error("Error in getjid command:", error);
-    await reply(`❌ Error: ${error}`);
-  }
 });
 
 cmd({
@@ -563,6 +510,31 @@ async (conn, mek, m, { from, args, isCreator, reply }) => {
 });
 
 cmd({
+  on: 'body'
+}, async (conn, m, store, {
+  from,
+  body,
+  sender,
+  isGroup,
+  isAdmins,
+  isBotAdmins
+}) => {
+  try {
+    if (!isGroup || isAdmins || !isBotAdmins) {
+      return;
+    }
+
+    const containsLink = linkPatterns.some(pattern => pattern.test(body));
+
+    if (containsLink && config.DELETE_LINKS === 'true') {
+      await conn.sendMessage(from, { delete: m.key }, { quoted: m });
+    }
+  } catch (error) {
+    console.error(error);
+  }
+});
+
+cmd({
     pattern: "heartreact",
     react: "💖",
     alias: ["heart"],
@@ -580,30 +552,6 @@ cmd({
         return reply("💔 Heart react is now disabled.");
     } else {
         return reply("*🔥 Example: .heartreact on* or *[.heartreact off]*");
-    }
-});
-
-cmd({
-    pattern: "jid",
-    alias: ["id", "chatid", "gjid"],  
-    react: "🆔",
-    filename: __filename,
-}, async (conn, mek, m, { 
-    from, isGroup, reply, sender 
-}) => {
-    try {
-
-        if (isGroup) {
-            const groupJID = from.includes('@g.us') ? from : `${from}@g.us`;
-            return reply(`👥 *Group JID:*\n\`\`\`${groupJID}\`\`\``);
-        } else {
-            const userJID = sender.includes('@s.whatsapp.net') ? sender : `${sender}@s.whatsapp.net`;
-            return reply(`👤 *User JID:*\n\`\`\`${userJID}\`\`\``);
-        }
-
-    } catch (e) {
-        console.error("JID Error:", e);
-        reply(`⚠️ Error fetching JID:\n${e.message}`);
     }
 });
 
@@ -650,11 +598,35 @@ async (conn, mek, m, { from, args, isCreator, reply }) => {
 });
 
 cmd({
-pattern: "delete",
-react: "❌",
-alias: ["del"],
-use: '.del',
-filename: __filename
+    pattern: "jid",
+    alias: ["id", "chatid", "gjid"],  
+    react: "🆔",
+    filename: __filename,
+}, async (conn, mek, m, { 
+    from, isGroup, reply, sender 
+}) => {
+    try {
+
+        if (isGroup) {
+            const groupJID = from.includes('@g.us') ? from : `${from}@g.us`;
+            return reply(`👥 *Group JID:*\n\`\`\`${groupJID}\`\`\``);
+        } else {
+            const userJID = sender.includes('@s.whatsapp.net') ? sender : `${sender}@s.whatsapp.net`;
+            return reply(`👤 *User JID:*\n\`\`\`${userJID}\`\`\``);
+        }
+
+    } catch (e) {
+        console.error("JID Error:", e);
+        reply(`⚠️ Error fetching JID:\n${e.message}`);
+    }
+});
+
+cmd({
+    pattern: "delete",
+    react: "❌",
+    alias: ["del"],
+    use: '.del',
+    filename: __filename
 },
 async(conn, mek, m,{from, l, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants,  isItzcp, groupAdmins, isBotAdmins, isAdmins, reply}) => {
 if (!isOwner ||  !isAdmins) return;
@@ -672,6 +644,34 @@ console.log(e);
 reply('successful..👨‍💻✅')
 } 
 })
+
+cmd({
+    pattern: "jid2",
+    filename: __filename
+}, async (conn, mek, m, { q, quoted, sender, reply }) => {
+  try {
+    let targetJid;
+    
+    if (m.quoted) {
+      targetJid = m.quoted.sender;
+    } 
+    else if (q) {
+      let number = q.replace(/[^0-9]/g, '');
+      if (!number) {
+        return reply("❌ Please provide a valid number.");
+      }
+      targetJid = number + '@s.whatsapp.net';
+    } 
+    else {
+      targetJid = sender;
+    }
+    
+    await reply(`User JID: ${targetJid}`);
+  } catch (error) {
+    console.error("Error in getjid command:", error);
+    await reply(`❌ Error: ${error}`);
+  }
+});
 
 cmd({
     pattern: "blocklist",
@@ -701,56 +701,6 @@ async (conn, mek, m, { from, isOwner, reply }) => {
 });
 
 cmd({
-  pattern: "antilink",
-  alias: ["antilinks"],
-  react: "🚫",
-  filename: __filename
-}, async (conn, mek, m, { isGroup, isAdmins, isBotAdmins, args, reply }) => {
-  try {
-    if (!isGroup) return reply('This command can only be used in a group.');
-    if (!isBotAdmins) return reply('Bot must be an admin to use this command.');
-    if (!isAdmins) return reply('You must be an admin to use this command.');
-
-    if (args[0] === "on") {
-      config.ANTI_LINK = "true";
-      reply("✅ ANTI_LINK has been enabled.");
-    } else if (args[0] === "off") {
-      config.ANTI_LINK = "false";
-      reply("❌ ANTI_LINK has been disabled.");
-    } else {
-      reply("Usage: *.antilink on/off*");
-    }
-  } catch (e) {
-    reply(`Error: ${e.message}`);
-  }
-});
-
-cmd({
-  pattern: "deletelink",
-  alias: ["linksdelete"],
-  react: "❌",
-  filename: __filename
-}, async (conn, mek, m, { isGroup, isAdmins, isBotAdmins, args, reply }) => {
-  try {
-    if (!isGroup) return reply('This command can only be used in a group.');
-    if (!isBotAdmins) return reply('Bot must be an admin to use this command.');
-    if (!isAdmins) return reply('You must be an admin to use this command.');
-
-    if (args[0] === "on") {
-      config.DELETE_LINKS = "true";
-      reply("✅ DELETE_LINKS is now enabled.");
-    } else if (args[0] === "off") {
-      config.DELETE_LINKS = "false";
-      reply("❌ DELETE_LINKS is now disabled.");
-    } else {
-      reply("Usage: *.deletelink on/off*");
-    }
-  } catch (e) {
-    reply(`Error: ${e.message}`);
-  }
-});
-
-cmd({
     pattern: "mode",
     alias: ["setmode"],
     react: "🫟",
@@ -776,10 +726,60 @@ cmd({
 });
 
 cmd({
-  pattern: "antilinkkick",
-  alias: ["kicklink"],
-  react: "⚠️",
-  filename: __filename
+    pattern: "antilink",
+    alias: ["antilinks"],
+    react: "🚫",
+    filename: __filename
+}, async (conn, mek, m, { isGroup, isAdmins, isBotAdmins, args, reply }) => {
+  try {
+    if (!isGroup) return reply('This command can only be used in a group.');
+    if (!isBotAdmins) return reply('Bot must be an admin to use this command.');
+    if (!isAdmins) return reply('You must be an admin to use this command.');
+
+    if (args[0] === "on") {
+      config.ANTI_LINK = "true";
+      reply("✅ ANTI_LINK has been enabled.");
+    } else if (args[0] === "off") {
+      config.ANTI_LINK = "false";
+      reply("❌ ANTI_LINK has been disabled.");
+    } else {
+      reply("Usage: *.antilink on/off*");
+    }
+  } catch (e) {
+    reply(`Error: ${e.message}`);
+  }
+});
+
+cmd({
+    pattern: "deletelink",
+    alias: ["linksdelete"],
+    react: "❌",
+    filename: __filename
+}, async (conn, mek, m, { isGroup, isAdmins, isBotAdmins, args, reply }) => {
+  try {
+    if (!isGroup) return reply('This command can only be used in a group.');
+    if (!isBotAdmins) return reply('Bot must be an admin to use this command.');
+    if (!isAdmins) return reply('You must be an admin to use this command.');
+
+    if (args[0] === "on") {
+      config.DELETE_LINKS = "true";
+      reply("✅ DELETE_LINKS is now enabled.");
+    } else if (args[0] === "off") {
+      config.DELETE_LINKS = "false";
+      reply("❌ DELETE_LINKS is now disabled.");
+    } else {
+      reply("Usage: *.deletelink on/off*");
+    }
+  } catch (e) {
+    reply(`Error: ${e.message}`);
+  }
+});
+
+cmd({
+    pattern: "antilinkkick",
+    alias: ["kicklink"],
+    react: "⚠️",
+    filename: __filename
 }, async (conn, mek, m, { isGroup, isAdmins, isBotAdmins, args, reply }) => {
   try {
     if (!isGroup) return reply('This command can only be used in a group.');
@@ -801,7 +801,26 @@ cmd({
 });
 
 cmd({
-  'on': "body"
+    pattern: "updatebio",
+    react: "🥏",
+    use: '.updatebio',
+    filename: __filename
+},
+async (conn, mek, m, { from, l, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
+    try {
+        if (!isOwner) return reply('🚫 *You must be an Owner to use this command*');
+        if (!q) return reply('❓ *Enter the New Bio*');
+        if (q.length > 139) return reply('❗ *Sorry! Character limit exceeded*');
+        await conn.updateProfileStatus(q);
+        await conn.sendMessage(from, { text: "✔️ *New Bio Added Successfully*" }, { quoted: mek });
+    } catch (e) {
+        reply('🚫 *An error occurred!*\n\n' + e);
+        l(e);
+    }
+});
+
+cmd({
+    'on': "body"
 }, async (conn, m, store, {
   from,
   body,
@@ -860,26 +879,54 @@ async (conn, mek, m, { from, isOwner, reply, args }) => {
 });
 
 cmd({
-    pattern: "updatebio",
-    react: "🥏",
-    use: '.updatebio',
+    pattern: "auto-recording",
+    alias: ["autorecoding"],
+    description: "Enable or disable auto-recording feature.",
     filename: __filename
-},
-async (conn, mek, m, { from, l, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
-    try {
-        if (!isOwner) return reply('🚫 *You must be an Owner to use this command*');
-        if (!q) return reply('❓ *Enter the New Bio*');
-        if (q.length > 139) return reply('❗ *Sorry! Character limit exceeded*');
-        await conn.updateProfileStatus(q);
-        await conn.sendMessage(from, { text: "✔️ *New Bio Added Successfully*" }, { quoted: mek });
-    } catch (e) {
-        reply('🚫 *An error occurred!*\n\n' + e);
-        l(e);
+},    
+async (conn, mek, m, { from, args, isCreator, reply }) => {
+    if (!isCreator) return reply("*📛 ᴏɴʟʏ ᴛʜᴇ ᴏᴡɴᴇʀ ᴄᴀɴ ᴜsᴇ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!*");
+
+    const status = args[0]?.toLowerCase();
+    if (!["on", "off"].includes(status)) {
+        return reply("*🫟 ᴇxᴀᴍᴘʟᴇ: .ᴀᴜᴛᴏ-ʀᴇᴄᴏʀᴅɪɴɢ ᴏɴ*");
+    }
+
+    config.AUTO_RECORDING = status === "on" ? "true" : "false";
+    if (status === "on") {
+        await conn.sendPresenceUpdate("recording", from);
+        return reply("Auto recording is now enabled. Bot is recording...");
+    } else {
+        await conn.sendPresenceUpdate("available", from);
+        return reply("Auto recording has been disabled.");
     }
 });
 
 cmd({
-  'on': "body"
+    pattern: "setonline",
+    react: "🔐",
+    filename: __filename
+}, 
+async (conn, mek, m, { from, l, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
+    if (!isOwner) return reply("❌ You are not the owner!");
+
+    try {
+        const value = args[0] || 'all'; 
+        const validValues = ['all', 'match_last_seen'];
+        
+        if (!validValues.includes(value)) {
+            return reply("❌ Invalid option. Valid options are: 'all', 'match_last_seen'.");
+        }
+
+        await conn.updateOnlinePrivacy(value);
+        reply(`✅ Online privacy updated to: ${value}`);
+    } catch (e) {
+        return reply(`*An error occurred while processing your request.*\n\n_Error:_ ${e.message}`);
+    }
+});
+
+cmd({
+    'on': "body"
 }, async (conn, m, store, {
   from,
   body,
@@ -912,30 +959,6 @@ cmd({
 });
 
 cmd({
-    pattern: "auto-recording",
-    alias: ["autorecoding"],
-    description: "Enable or disable auto-recording feature.",
-    filename: __filename
-},    
-async (conn, mek, m, { from, args, isCreator, reply }) => {
-    if (!isCreator) return reply("*📛 ᴏɴʟʏ ᴛʜᴇ ᴏᴡɴᴇʀ ᴄᴀɴ ᴜsᴇ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!*");
-
-    const status = args[0]?.toLowerCase();
-    if (!["on", "off"].includes(status)) {
-        return reply("*🫟 ᴇxᴀᴍᴘʟᴇ: .ᴀᴜᴛᴏ-ʀᴇᴄᴏʀᴅɪɴɢ ᴏɴ*");
-    }
-
-    config.AUTO_RECORDING = status === "on" ? "true" : "false";
-    if (status === "on") {
-        await conn.sendPresenceUpdate("recording", from);
-        return reply("Auto recording is now enabled. Bot is recording...");
-    } else {
-        await conn.sendPresenceUpdate("available", from);
-        return reply("Auto recording has been disabled.");
-    }
-});
-
-cmd({
     pattern: "listban",
     alias: ["banlist", "bannedusers"],
     react: "📋",
@@ -961,29 +984,6 @@ cmd({
     } catch (err) {
         console.error(err);
         reply("❌ Error: " + err.message);
-    }
-});
-
-cmd({
-    pattern: "setonline",
-    react: "🔐",
-    filename: __filename
-}, 
-async (conn, mek, m, { from, l, quoted, body, isCmd, command, args, q, isGroup, sender, senderNumber, botNumber2, botNumber, pushname, isMe, isOwner, groupMetadata, groupName, participants, groupAdmins, isBotAdmins, isAdmins, reply }) => {
-    if (!isOwner) return reply("❌ You are not the owner!");
-
-    try {
-        const value = args[0] || 'all'; 
-        const validValues = ['all', 'match_last_seen'];
-        
-        if (!validValues.includes(value)) {
-            return reply("❌ Invalid option. Valid options are: 'all', 'match_last_seen'.");
-        }
-
-        await conn.updateOnlinePrivacy(value);
-        reply(`✅ Online privacy updated to: ${value}`);
-    } catch (e) {
-        return reply(`*An error occurred while processing your request.*\n\n_Error:_ ${e.message}`);
     }
 });
 
@@ -1127,6 +1127,74 @@ async (conn, m, { reply, q, react }) => {
 });
 
 cmd({
+    pattern: "unblock",
+    react: "🔓",
+    filename: __filename
+},
+async (conn, m, { reply, q, react }) => {
+    const botOwner = conn.user.id.split(":")[0] + "@s.whatsapp.net";
+
+    if (m.sender !== botOwner) {
+        await react("❌");
+        return reply("Only the bot owner can use this command.");
+    }
+
+    let jid;
+    if (m.quoted) {
+        jid = m.quoted.sender;
+    } else if (m.mentionedJid.length > 0) {
+        jid = m.mentionedJid[0];
+    } else if (q && q.includes("@")) {
+        jid = q.replace(/[@\s]/g, '') + "@s.whatsapp.net";
+    } else {
+        await react("❌");
+        return reply("Please mention a user or reply to their message.");
+    }
+
+    try {
+        await conn.updateBlockStatus(jid, "unblock");
+        await react("✅");
+        reply(`Successfully unblocked @${jid.split("@")[0]}`, { mentions: [jid] });
+    } catch (error) {
+        console.error("Unblock command error:", error);
+        await react("❌");
+        reply("Failed to unblock the user.");
+    }
+});
+
+cmd({
+    pattern: "broadcast",
+    filename: __filename,
+    use: "<text for broadcast.>"
+}, async (conn, mek, m, { q, isGroup, isAdmins, reply }) => {
+  try {
+    if (!isGroup) return reply("❌ This command can only be used in groups!");
+    if (!isAdmins) return reply("❌ You need to be an admin to broadcast in this group!");
+
+    if (!q) return reply("❌ Provide text to broadcast in all groups!");
+
+    let allGroups = await conn.groupFetchAllParticipating();
+    let groupIds = Object.keys(allGroups);
+
+    reply(`📢 Sending Broadcast To ${groupIds.length} Groups...\n⏳ Estimated Time: ${groupIds.length * 1.5} seconds`);
+
+    for (let groupId of groupIds) {
+      try {
+        await sleep(1500);
+        await conn.sendMessage(groupId, { text: q });
+      } catch (err) {
+        console.log(`❌ Failed to send broadcast to ${groupId}:`, err);
+      }
+    }
+
+    return reply(`✅ Successfully sent broadcast to ${groupIds.length} groups!`);
+    
+  } catch (err) {
+    await m.error(`❌ Error: ${err}\n\nCommand: broadcast`, err);
+  }
+});
+
+cmd({
     pattern: "fullpp",
     alias: ["pp"],
     filename: __filename
@@ -1167,74 +1235,6 @@ try {
 }
 
 })
-
-cmd({
-    pattern: "unblock",
-    react: "🔓",
-    filename: __filename
-},
-async (conn, m, { reply, q, react }) => {
-    const botOwner = conn.user.id.split(":")[0] + "@s.whatsapp.net";
-
-    if (m.sender !== botOwner) {
-        await react("❌");
-        return reply("Only the bot owner can use this command.");
-    }
-
-    let jid;
-    if (m.quoted) {
-        jid = m.quoted.sender;
-    } else if (m.mentionedJid.length > 0) {
-        jid = m.mentionedJid[0];
-    } else if (q && q.includes("@")) {
-        jid = q.replace(/[@\s]/g, '') + "@s.whatsapp.net";
-    } else {
-        await react("❌");
-        return reply("Please mention a user or reply to their message.");
-    }
-
-    try {
-        await conn.updateBlockStatus(jid, "unblock");
-        await react("✅");
-        reply(`Successfully unblocked @${jid.split("@")[0]}`, { mentions: [jid] });
-    } catch (error) {
-        console.error("Unblock command error:", error);
-        await react("❌");
-        reply("Failed to unblock the user.");
-    }
-});
-
-cmd({
-  pattern: "broadcast",
-  filename: __filename,
-  use: "<text for broadcast.>"
-}, async (conn, mek, m, { q, isGroup, isAdmins, reply }) => {
-  try {
-    if (!isGroup) return reply("❌ This command can only be used in groups!");
-    if (!isAdmins) return reply("❌ You need to be an admin to broadcast in this group!");
-
-    if (!q) return reply("❌ Provide text to broadcast in all groups!");
-
-    let allGroups = await conn.groupFetchAllParticipating();
-    let groupIds = Object.keys(allGroups);
-
-    reply(`📢 Sending Broadcast To ${groupIds.length} Groups...\n⏳ Estimated Time: ${groupIds.length * 1.5} seconds`);
-
-    for (let groupId of groupIds) {
-      try {
-        await sleep(1500);
-        await conn.sendMessage(groupId, { text: q });
-      } catch (err) {
-        console.log(`❌ Failed to send broadcast to ${groupId}:`, err);
-      }
-    }
-
-    return reply(`✅ Successfully sent broadcast to ${groupIds.length} groups!`);
-    
-  } catch (err) {
-    await m.error(`❌ Error: ${err}\n\nCommand: broadcast`, err);
-  }
-});
 
 cmd({
     pattern: "unban",
@@ -1480,10 +1480,10 @@ cmd({
 });
 
 cmd({
-  pattern: "send",
-  alias: ["sendme", 'save'],
-  react: '📤',
-  filename: __filename
+    pattern: "send",
+    alias: ["sendme", 'save'],
+    react: '📤',
+    filename: __filename
 }, async (client, message, match, { from }) => {
   try {
     if (!match.quoted) {
@@ -1535,8 +1535,8 @@ cmd({
 });
 
 cmd({
-  pattern: "vv1",
-  filename: __filename
+    pattern: "vv1",
+    filename: __filename
 }, async (client, message, match, { from, isCreator }) => {
   try {
     if (!isCreator) {
@@ -1592,10 +1592,10 @@ cmd({
 });
 
 cmd({
-  pattern: "fullpp2",
-  alias: ["setpp", "setdp"],
-  react: "🖼️",
-  filename: __filename
+    pattern: "fullpp2",
+    alias: ["setpp", "setdp"],
+    react: "🖼️",
+    filename: __filename
 }, async (client, message, match, { from, isCreator }) => {
   try {
     const botJid = client.user?.id || (client.user.id.split(":")[0] + "@s.whatsapp.net");
@@ -1678,9 +1678,9 @@ cmd({
 });
 
 cmd({
-  pattern: "vv",
-  react: '☢️',
-  filename: __filename
+    pattern: "vv",
+    react: '☢️',
+    filename: __filename
 }, async (client, message, match, { from, isCreator }) => {
   try {
     if (!isCreator) {
@@ -1784,9 +1784,9 @@ async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sen
 });
 
 cmd({
-  pattern: "vv3",
-  react: '🪀',
-  filename: __filename
+    pattern: "vv3",
+    react: '🪀',
+    filename: __filename
 }, async (client, message, match, { from }) => {
   try {
     const botNumber = client.user.id.split(":")[0] + "@s.whatsapp.net";
@@ -1895,9 +1895,9 @@ cmd({
 });
 
 cmd({
-  pattern: "getpp",
-  react: "🖼️",
-  filename: __filename
+    pattern: "getpp",
+    react: "🖼️",
+    filename: __filename
 },
 async (conn, mek, m, { from, sender, reply, isGroup }) => {
   try {
@@ -1958,10 +1958,10 @@ async (conn, mek, m, { from, sender, reply, isGroup }) => {
 });
 
 cmd({
-  pattern: "post",
-  alias: ["poststatus", "status", "story", "repost", "reshare"],
-  react: '📝',
-  filename: __filename
+    pattern: "post",
+    alias: ["poststatus", "status", "story", "repost", "reshare"],
+    react: '📝',
+    filename: __filename
 }, async (client, message, match, { from, isCreator }) => {
   try {
     if (!isCreator) {
@@ -2091,9 +2091,9 @@ Powered By *𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳* ☣️`;
 });
 
 cmd({
-  pattern: "getdp",
-  react: "🖼️",
-  filename: __filename
+    pattern: "getdp",
+    react: "🖼️",
+    filename: __filename
 },
 async (conn, mek, m, { from, sender, reply, isGroup, args }) => {
   try {
@@ -2236,7 +2236,7 @@ async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sen
 });
 
 cmd({
-  'on': "body"
+    'on': "body"
 }, async (conn, m, store, {
   from,
   body,
@@ -2316,9 +2316,9 @@ cmd({
 });
 
 cmd({
-  pattern: "forward",
-  alias: ["fwd"],
-  filename: __filename
+    pattern: "forward",
+    alias: ["fwd"],
+    filename: __filename
 }, async (client, message, match, { isOwner }) => {
   try {
     if (!isOwner) return await message.reply("*📛 Owner Only Command*");
@@ -2576,9 +2576,9 @@ ${isGroup ? `👥 *Group Role:* ${groupRole}` : ''}
 });
 
 cmd({
-  pattern: "forward2",
-  alias: ["fwd2"],
-  filename: __filename
+    pattern: "forward2",
+    alias: ["fwd2"],
+    filename: __filename
 }, async (client, message, match, { isOwner }) => {
   try {
     if (!isOwner) return await message.reply("*📛 Owner Only Command*");
