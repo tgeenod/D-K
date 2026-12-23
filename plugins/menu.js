@@ -60,85 +60,91 @@ cmd({
 });
 
 cmd({
-    pattern: "logo2",
-    alias: ["logomenu"],
-    react: "🎀",
-    filename: __filename
-}, 
-async (conn, mek, m, { from }) => {
+    on: "body"
+}, async (conn, mek, m, { body, reply }) => {
     try {
-        let dec = `
-╭━━〔 🎨 *Logo Menu* 〕━━┈⊷
-┃★╭──────────────
-┃★│ • 3dcomic
-┃★│ • 3dpaper
-┃★│ • america
-┃★│ • angelwings
-┃★│ • bear
-┃★│ • bulb
-┃★│ • boom
-┃★│ • birthday
-┃★│ • blackpink
-┃★│ • cat
-┃★│ • clouds
-┃★│ • castle
-┃★│ • deadpool
-┃★│ • dragonball
-┃★│ • devilwings
-┃★│ • eraser
-┃★│ • frozen
-┃★│ • futuristic
-┃★│ • galaxy
-┃★│ • hacker
-┃★│ • leaf
-┃★│ • luxury
-┃★│ • naruto
-┃★│ • nigeria
-┃★│ • neonlight
-┃★│ • paint
-┃★│ • pornhub
-┃★│ • sans
-┃★│ • sunset
-┃★│ • sadgirl
-┃★│ • thor
-┃★│ • tatoo
-┃★│ • typography
-┃★│ • valorant
-┃★│ • zodiac
-┃★╰──────────────
-╰━━━━━━━━━━━━━━┈⊷‎`;
-
-        const FakeVCard = {
-            key: { fromMe: false, participant: "0@s.whatsapp.net", remoteJid: "status@broadcast" },
-            message: {
-                contactMessage: {
-                    displayName: "© 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃",
-                    vcard: `BEGIN:VCARD\nVERSION:3.0\nFN:Meta\nORG:META AI;\nTEL;type=CELL;type=VOICE;waid=13135550002:+13135550002\nEND:VCARD`
-                }
-            }
-        };       
+        if (!m.quoted) return;
         
-        await conn.sendMessage(
-            from,
-            {
-                image: { url: config.ALIVE_IMG },
-                caption: dec,
-                contextInfo: {
-                    mentionedJid: [m.sender],
-                    forwardingScore: 999,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: '120363400240662312@newsletter',
-                        newsletterName: "𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳",
-                        serverMessageId: 143
-                    }
+        const quotedText = m.quoted.text || m.quoted.conversation || "";
+        if (!quotedText) return;
+
+        const selection = body.trim();
+        if (isNaN(selection)) return;
+        const num = parseInt(selection);
+
+        if (quotedText.includes("LOGO MAKER LIST")) {
+            if (!quotedText.includes("Name:* ")) return;
+            const name = quotedText.split("Name:* ")[1].split("\n")[0].trim();
+
+            const lines = quotedText.split("\n");
+            const targetLine = lines.find(l => l.includes(`*${num}.*`));
+            if (!targetLine) return;
+
+            const type = targetLine.split(".* ")[1].trim();
+
+            if (type) {
+                await conn.sendMessage(m.chat, { react: { text: "🎨", key: m.key } });
+
+                let formatMsg = `⚙️ *FORMAT SELECTION* ⚙️\n\n`;
+                formatMsg += `📝 *Name:* ${name}\n`;
+                formatMsg += `🎨 *Pattern:* ${type}\n\n`;
+                formatMsg += `*1.* 🖼️ Image\n`;
+                formatMsg += `*2.* 📄 Document\n`;
+                formatMsg += `*3.* ✨ Sticker\n\n`;
+                formatMsg += `> *🔢 Please Reply Below Number.*`;
+
+                return await conn.sendMessage(m.chat, { text: formatMsg }, { quoted: mek });
+            }
+        }
+
+        if (quotedText.includes("FORMAT SELECTION")) {
+            if (![1, 2, 3].includes(num)) return;
+
+            if (!quotedText.includes("Name:* ")) return;
+            const name = quotedText.split("Name:* ")[1].split("\n")[0].trim();
+
+            if (!quotedText.includes("Pattern:* ")) return;
+            const type = quotedText.split("Pattern:* ")[1].split("\n")[0].trim();
+
+            if (name && type) {
+                await conn.sendMessage(m.chat, { react: { text: "⏳", key: m.key } });
+
+                const logoUrl = `https://www.ominisave.com/api/logo?name=${encodeURIComponent(name)}&type=${type}`;
+                const buffer = await getBuffer(logoUrl);
+
+                if (num === 1) {
+                    await conn.sendMessage(m.chat, {
+                        image: buffer,
+                        caption: `✨ *Logo Generated*\n\n📌 *Type:* ${type}\n📝 *Name:* ${name}`
+                    }, { quoted: mek });
+                } 
+                else if (num === 2) {
+                    await conn.sendMessage(m.chat, {
+                        document: buffer,
+                        mimetype: 'image/png',
+                        fileName: `DARK-KNIGHT-${type}-logo.png`,
+                        caption: `✨ *Logo Document*\n\n📌 *Type:* ${type}\n📝 *Name:* ${name}`
+                    }, { quoted: mek });
+                } 
+                else if (num === 3) {
+                    let sticker = new Sticker(buffer, {
+                        pack: `Logo-${type.toUpperCase()}`,
+                        author: "DARK-KNIGHT",
+                        type: StickerTypes.FULL,
+                        categories: ['🤩', '🎉'],
+                        quality: 80, 
+                        background: 'transparent'
+                    });
+                    const stickerBuffer = await sticker.build();
+                    await conn.sendMessage(m.chat, { sticker: stickerBuffer }, { quoted: mek });
                 }
-            },
-            { quoted: FakeVCard }
-        );
+
+                await conn.sendMessage(m.chat, { react: { text: "🎨", key: m.key } });
+            }
+        }
 
     } catch (e) {
-        console.log(e);
+        console.log("Listener Error:", e);
     }
 });
 
@@ -240,91 +246,85 @@ cmd({
 });
 
 cmd({
-    on: "body"
-}, async (conn, mek, m, { body, reply }) => {
+    pattern: "logo2",
+    alias: ["logomenu"],
+    react: "🎀",
+    filename: __filename
+}, 
+async (conn, mek, m, { from }) => {
     try {
-        if (!m.quoted) return;
-        
-        const quotedText = m.quoted.text || m.quoted.conversation || "";
-        if (!quotedText) return;
+        let dec = `
+╭━━〔 🎨 *Logo Menu* 〕━━┈⊷
+┃★╭──────────────
+┃★│ • 3dcomic
+┃★│ • 3dpaper
+┃★│ • america
+┃★│ • angelwings
+┃★│ • bear
+┃★│ • bulb
+┃★│ • boom
+┃★│ • birthday
+┃★│ • blackpink
+┃★│ • cat
+┃★│ • clouds
+┃★│ • castle
+┃★│ • deadpool
+┃★│ • dragonball
+┃★│ • devilwings
+┃★│ • eraser
+┃★│ • frozen
+┃★│ • futuristic
+┃★│ • galaxy
+┃★│ • hacker
+┃★│ • leaf
+┃★│ • luxury
+┃★│ • naruto
+┃★│ • nigeria
+┃★│ • neonlight
+┃★│ • paint
+┃★│ • pornhub
+┃★│ • sans
+┃★│ • sunset
+┃★│ • sadgirl
+┃★│ • thor
+┃★│ • tatoo
+┃★│ • typography
+┃★│ • valorant
+┃★│ • zodiac
+┃★╰──────────────
+╰━━━━━━━━━━━━━━┈⊷‎`;
 
-        const selection = body.trim();
-        if (isNaN(selection)) return;
-        const num = parseInt(selection);
-
-        if (quotedText.includes("LOGO MAKER LIST")) {
-            if (!quotedText.includes("Name:* ")) return;
-            const name = quotedText.split("Name:* ")[1].split("\n")[0].trim();
-
-            const lines = quotedText.split("\n");
-            const targetLine = lines.find(l => l.includes(`*${num}.*`));
-            if (!targetLine) return;
-
-            const type = targetLine.split(".* ")[1].trim();
-
-            if (type) {
-                await conn.sendMessage(m.chat, { react: { text: "🎨", key: m.key } });
-
-                let formatMsg = `⚙️ *FORMAT SELECTION* ⚙️\n\n`;
-                formatMsg += `📝 *Name:* ${name}\n`;
-                formatMsg += `🎨 *Pattern:* ${type}\n\n`;
-                formatMsg += `*1.* 🖼️ Image\n`;
-                formatMsg += `*2.* 📄 Document\n`;
-                formatMsg += `*3.* ✨ Sticker\n\n`;
-                formatMsg += `> *🔢 Please Reply Below Number.*`;
-
-                return await conn.sendMessage(m.chat, { text: formatMsg }, { quoted: mek });
-            }
-        }
-
-        if (quotedText.includes("FORMAT SELECTION")) {
-            if (![1, 2, 3].includes(num)) return;
-
-            if (!quotedText.includes("Name:* ")) return;
-            const name = quotedText.split("Name:* ")[1].split("\n")[0].trim();
-
-            if (!quotedText.includes("Pattern:* ")) return;
-            const type = quotedText.split("Pattern:* ")[1].split("\n")[0].trim();
-
-            if (name && type) {
-                await conn.sendMessage(m.chat, { react: { text: "⏳", key: m.key } });
-
-                const logoUrl = `https://www.ominisave.com/api/logo?name=${encodeURIComponent(name)}&type=${type}`;
-                const buffer = await getBuffer(logoUrl);
-
-                if (num === 1) {
-                    await conn.sendMessage(m.chat, {
-                        image: buffer,
-                        caption: `✨ *Logo Generated*\n\n📌 *Type:* ${type}\n📝 *Name:* ${name}`
-                    }, { quoted: mek });
-                } 
-                else if (num === 2) {
-                    await conn.sendMessage(m.chat, {
-                        document: buffer,
-                        mimetype: 'image/png',
-                        fileName: `DARK-KNIGHT-${type}-logo.png`,
-                        caption: `✨ *Logo Document*\n\n📌 *Type:* ${type}\n📝 *Name:* ${name}`
-                    }, { quoted: mek });
-                } 
-                else if (num === 3) {
-                    let sticker = new Sticker(buffer, {
-                        pack: `Logo-${type.toUpperCase()}`,
-                        author: "DARK-KNIGHT",
-                        type: StickerTypes.FULL,
-                        categories: ['🤩', '🎉'],
-                        quality: 80, 
-                        background: 'transparent'
-                    });
-                    const stickerBuffer = await sticker.build();
-                    await conn.sendMessage(m.chat, { sticker: stickerBuffer }, { quoted: mek });
+        const FakeVCard = {
+            key: { fromMe: false, participant: "0@s.whatsapp.net", remoteJid: "status@broadcast" },
+            message: {
+                contactMessage: {
+                    displayName: "© 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃",
+                    vcard: `BEGIN:VCARD\nVERSION:3.0\nFN:Meta\nORG:META AI;\nTEL;type=CELL;type=VOICE;waid=13135550002:+13135550002\nEND:VCARD`
                 }
-
-                await conn.sendMessage(m.chat, { react: { text: "🎨", key: m.key } });
             }
-        }
+        };       
+        
+        await conn.sendMessage(
+            from,
+            {
+                image: { url: config.ALIVE_IMG },
+                caption: dec,
+                contextInfo: {
+                    mentionedJid: [m.sender],
+                    forwardingScore: 999,
+                    isForwarded: true,
+                    forwardedNewsletterMessageInfo: {
+                        newsletterJid: '120363400240662312@newsletter',
+                        newsletterName: "𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳",
+                        serverMessageId: 143
+                    }
+                }
+            },
+            { quoted: FakeVCard }
+        );
 
     } catch (e) {
-        console.log("Listener Error:", e);
+        console.log(e);
     }
 });
 
