@@ -563,35 +563,37 @@ cmd({
 
 cmd({
     pattern: "img",
-    react: "🖼️",
-    use: ".image <keywords>",
+    react: "🦋",
+    use: ".img <keywords>",
     filename: __filename
 }, async (conn, mek, m, { reply, args, from }) => {
     try {
         const query = args.join(" ");
         if (!query) {
-            return reply("🖼️ Please provide a search term!\nExample: *.image cute cats*");
+            return reply("🖼️ Please provide a search query\nExample: .img cute cats");
         }
 
-        await reply(`🔍 Searching Images for *"${query}"*...`);
+        await reply(`🔍 Searching images for *"${query}"*...`);
 
-        const apiUrl = `https://www.movanest.xyz/v2/googleimage?query=${encodeURIComponent(query)}`;
-        const response = await axios.get(apiUrl);
+        const api = `https://api.nexray.eu.cc/search/pinterest?q=${encodeURIComponent(query)}`;
+        const { data } = await axios.get(api);
 
-        if (
-            !response.data?.status ||
-            !response.data?.results?.images ||
-            response.data.results.images.length === 0
-        ) {
-            return reply("❌ No Images found. Try a different keyword.");
+        if (!data?.status || !Array.isArray(data.result) || data.result.length === 0) {
+            return reply("❌ No images found. Try different keywords.");
         }
 
-        const images = response.data.results.images.map(img => img.url);
+        const images = data.result
+            .filter(img => img.type === "image" && img.images_url)
+            .map(img => img.images_url);
 
-        await reply(`✅ Found *${images.length}* Images for *"${query}"*\n📤 Sending top 5...`);
+        if (images.length === 0) {
+            return reply("❌ No images found. Try different keywords.");
+        }
+
+        await reply(`✅ Found *${images.length}* results for *"${query}"*\n📤 Sending top 5...`);
 
         const selectedImages = images
-            .sort(() => 0.5 - Math.random())
+            .sort(() => Math.random() - 0.5)
             .slice(0, 5);
 
         for (const imageUrl of selectedImages) {
@@ -600,15 +602,13 @@ cmd({
                     from,
                     {
                         image: { url: imageUrl },
-                        caption: `🖼️ Image for: *${query}*\n\nRequested by: @${m.sender.split('@')[0]}\n> © Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`,
-                        contextInfo: {
-                            mentionedJid: [m.sender]
-                        }
+                        caption: `📷 Result for: *${query}*\n\nRequested by: @${m.sender.split('@')[0]}\n> © Powered by 𝙳𝙰𝚁𝙺-𝙺𝙽𝙸𝙶𝙷𝚃-𝚇𝙼𝙳`,
+                        contextInfo: { mentionedJid: [m.sender] }
                     },
                     { quoted: mek }
                 );
             } catch (err) {
-                console.log("⚠️ Failed to send image:", err.message);
+                console.warn(`⚠️ Failed to send image: ${imageUrl}`);
             }
 
             await new Promise(res => setTimeout(res, 1000));
