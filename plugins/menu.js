@@ -36,7 +36,7 @@ cmd({
     try {
         if (!q) return reply("❌ *Example:* .logo Dark");
 
-        const data = await fetchJson('https://www.ominisave.com/api/logo-list');
+        const data = await fetchJson('https://www.ominisave.store/api/logo-list');
         const types = data.types;
 
         if (!types || !Array.isArray(types)) return reply("❌ API ERROR.");
@@ -109,7 +109,7 @@ cmd({
             if (name && type) {
                 await conn.sendMessage(m.chat, { react: { text: "⏳", key: m.key } });
 
-                const logoUrl = `https://www.ominisave.com/api/logo?name=${encodeURIComponent(name)}&type=${type}`;
+                const logoUrl = `https://www.ominisave.store/api/logo?name=${encodeURIComponent(name)}&type=${type}`;
                 const buffer = await getBuffer(logoUrl);
 
                 if (num === 1) {
