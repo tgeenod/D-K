@@ -544,7 +544,6 @@ cmd({
     filename: __filename
 }, async (conn, mek, m, { from, q, isGroup, isBotAdmins, reply, senderNumber }) => {
     if (!isGroup) return reply(DEFAULT_REPLY_MSG.only_gp);
-    if (!isBotOwner(conn, senderNumber)) return reply(DEFAULT_REPLY_MSG.own_cmd);
     if (!isBotAdmins) return reply(DEFAULT_REPLY_MSG.give_adm);
 
     const { number, jid, error } = resolveTargetNumber(m, q);
